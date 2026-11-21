@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  min-width: 1280px;
+  height: 100%;
+}
+
+body {
+  @apply bg-cream text-stone-700 antialiased;
+}
+
+/* 番茄环绕轨道：整层顺时针旋转，小番茄反向自转保持正向 */
+@keyframes orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-counter {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.orbit-rotate {
+  animation: orbit-spin 64s linear infinite;
+}
+
+.orbit-item-fix {
+  animation: orbit-counter 64s linear infinite;
+}
+
+.orbit-rotate:hover,
+.orbit-rotate:hover .orbit-item-fix {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-rotate,
+  .orbit-item-fix {
+    animation: none;
+  }
+}
