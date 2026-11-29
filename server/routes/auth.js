@@ -17,6 +17,7 @@ const now = () => new Date().toISOString()
 const publicUser = (row) => ({
   id: row.id,
   nickname: row.nickname,
+  role: row.role === 'admin' ? 'admin' : 'user',
   created_at: row.created_at
 })
 
@@ -34,6 +35,9 @@ router.post('/register', (req, res) => {
   if (err) return res.status(400).json({ error: err })
 
   const name = nickname.trim()
+  if (name.toLowerCase() === 'admin') {
+    return res.status(409).json({ error: '该昵称已被系统保留，请换一个' })
+  }
   const existing = db.prepare('SELECT id FROM users WHERE nickname = ?').get(name)
   if (existing) return res.status(409).json({ error: '该昵称已被注册' })
 
@@ -56,7 +60,7 @@ router.post('/register', (req, res) => {
 
   const token = createSession(userId)
   setSessionCookie(res, token)
-  const user = db.prepare('SELECT id, nickname, created_at FROM users WHERE id = ?').get(userId)
+  const user = db.prepare('SELECT id, nickname, role, created_at FROM users WHERE id = ?').get(userId)
   res.status(201).json({ user: publicUser(user) })
 })
 
@@ -68,7 +72,7 @@ router.post('/login', (req, res) => {
 
   const row = db
     .prepare(
-      `SELECT u.id, u.nickname, u.created_at, c.password_hash
+      `SELECT u.id, u.nickname, u.role, u.status, u.created_at, c.password_hash
        FROM users u
        JOIN user_credentials c ON c.user_id = u.id
        WHERE u.nickname = ?`
@@ -77,6 +81,9 @@ router.post('/login', (req, res) => {
 
   if (!row || !verifyPassword(password, row.password_hash)) {
     return res.status(401).json({ error: '昵称或密码错误' })
+  }
+  if (row.status !== 'active') {
+    return res.status(403).json({ error: '账号已被禁用，请联系管理员' })
   }
 
   const token = createSession(row.id)
@@ -92,7 +99,7 @@ router.post('/logout', (req, res) => {
 
 router.get('/me', requireAuth, (req, res) => {
   const user = db
-    .prepare('SELECT id, nickname, created_at FROM users WHERE id = ?')
+    .prepare('SELECT id, nickname, role, created_at FROM users WHERE id = ?')
     .get(req.userId)
   if (!user) return res.status(401).json({ error: '用户不存在' })
   res.json({ user: publicUser(user) })

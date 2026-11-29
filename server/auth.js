@@ -1,4 +1,5 @@
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto'
+import db from './db.js'
 
 const SESSION_COOKIE = 'rm_session'
 // 进程内会话存储：重启后失效（课程项目可接受，单服务单进程）
@@ -47,19 +48,46 @@ export function destroyCurrentSession(req) {
 export const requireAuth = (req, res, next) => {
   const session = getSession(req)
   if (!session) return res.status(401).json({ error: '请先登录' })
-  req.userId = session.userId
+
+  const user = db
+    .prepare('SELECT id, nickname, role, status FROM users WHERE id = ?')
+    .get(session.userId)
+  if (!user) {
+    destroyCurrentSession(req)
+    return res.status(401).json({ error: '账号不存在，请重新登录' })
+  }
+  if (user.status !== 'active') {
+    return res.status(403).json({ error: '账号已被禁用，请联系管理员' })
+  }
+
+  req.userId = user.id
+  req.user = user
   next()
 }
 
+export const requireAdmin = (req, res, next) => {
+  requireAuth(req, res, () => {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: '仅管理员可访问该功能' })
+    }
+    next()
+  })
+}
+
+const cookieOptions = () => ({
+  httpOnly: true,
+  sameSite: process.env.COOKIE_SAMESITE || 'lax',
+  secure: process.env.COOKIE_SECURE === '1',
+  path: '/'
+})
+
 export function setSessionCookie(res, token) {
   res.cookie(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
+    ...cookieOptions(),
     maxAge: 1000 * 60 * 60 * 24 * 7
   })
 }
 
 export function clearSessionCookie(res) {
-  res.clearCookie(SESSION_COOKIE, { httpOnly: true, sameSite: 'lax', path: '/' })
+  res.clearCookie(SESSION_COOKIE, cookieOptions())
 }

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { fileUrl } from '../api.js'
 
 const IMAGE_RE = /\.(png|jpe?g|gif|webp|bmp)$/i
 const PDF_RE = /\.pdf($|\?)/i
@@ -10,7 +11,7 @@ export const proofSrc = (proof) => {
   const url = proof?.url || proof?.previewUrl
   if (!url) return ''
   if (url.startsWith('blob:') || url.startsWith('http')) return url
-  return `/${url.replace(/^\/+/, '')}`
+  return fileUrl(url)
 }
 
 export default function ProofPreview({ proof, onClose }) {

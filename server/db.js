@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3'
 import fs from 'node:fs'
 import path from 'node:path'
+import { BASE_TEMPLATES } from './baseTemplates.js'
 
 const dataDir = path.join(import.meta.dirname, 'data')
 fs.mkdirSync(dataDir, { recursive: true })
@@ -179,6 +180,49 @@ for (const [name, definition] of USER_PROFILE_COLUMNS) {
   if (!userColumns.includes(name)) {
     db.exec(`ALTER TABLE users ADD COLUMN ${name} ${definition}`)
   }
+}
+
+// 角色与账号状态：role=admin 可进入管理后台，status=disabled 禁止登录
+if (!userColumns.includes('role')) {
+  db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+}
+if (!userColumns.includes('status')) {
+  db.exec("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
+}
+
+// 网页内置简历模板，管理员可在后台增删改
+db.exec(`
+  CREATE TABLE IF NOT EXISTS base_templates (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    scene TEXT NOT NULL,
+    accent TEXT NOT NULL DEFAULT '#C9432E',
+    description TEXT NOT NULL DEFAULT '',
+    sections TEXT NOT NULL DEFAULT '[]',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+`)
+
+const baseCount = db.prepare('SELECT count(*) AS n FROM base_templates').get().n
+if (baseCount === 0) {
+  const insertBase = db.prepare(
+    `INSERT INTO base_templates (id, name, scene, accent, description, sections, sort_order, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  )
+  const stamp = new Date().toISOString()
+  BASE_TEMPLATES.forEach((tpl, index) => {
+    insertBase.run(
+      tpl.id,
+      tpl.name,
+      tpl.scene,
+      tpl.accent,
+      tpl.desc,
+      JSON.stringify(tpl.sections),
+      index,
+      stamp
+    )
+  })
 }
 
 db.exec(`

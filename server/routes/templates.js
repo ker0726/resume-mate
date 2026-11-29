@@ -54,8 +54,30 @@ const list = (userId) =>
     .prepare('SELECT id, url, name, created_at FROM resume_templates WHERE user_id = ? ORDER BY id DESC')
     .all(userId)
 
+const listBase = () =>
+  db
+    .prepare('SELECT * FROM base_templates ORDER BY sort_order, rowid')
+    .all()
+    .map((row) => {
+      let sections = []
+      try {
+        const value = JSON.parse(row.sections || '[]')
+        sections = Array.isArray(value) ? value : []
+      } catch {
+        sections = []
+      }
+      return {
+        id: row.id,
+        name: row.name,
+        scene: row.scene,
+        accent: row.accent,
+        desc: row.description,
+        sections
+      }
+    })
+
 router.get('/', requireAuth, (req, res) => {
-  res.json({ templates: list(req.userId) })
+  res.json({ templates: list(req.userId), base: listBase() })
 })
 
 router.post('/', requireAuth, runUpload, (req, res) => {

@@ -4,6 +4,7 @@ import HomePage from './pages/HomePage.jsx'
 import ExperienceLibrary from './pages/ExperienceLibrary.jsx'
 import DiagnosePage from './pages/DiagnosePage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
+import AdminPage from './pages/AdminPage.jsx'
 import TomatoBackground from './components/TomatoBackground.jsx'
 import { DEMO_EXPERIENCES } from './demoData.js'
 import { TomatoIcon } from './components/TomatoArt.jsx'
@@ -13,10 +14,11 @@ const navItems = [
   { key: 'library', label: '经历库', desc: '录入与管理你的经历素材' },
   { key: 'generate', label: '生成简历', desc: '选择场景，按 JD 生成诊断表' },
   { key: 'resumes', label: '我的简历', desc: '历史生成记录' },
-  { key: 'profile', label: '我的', desc: '个人信息与证件照' }
+  { key: 'profile', label: '我的', desc: '个人信息与证件照' },
+  { key: 'admin', label: '管理后台', desc: '用户与内容管理', adminOnly: true }
 ]
 
-const DEMO_USER = { id: 0, nickname: '演示同学', created_at: '' }
+const DEMO_USER = { id: 0, nickname: '演示同学', role: 'user', created_at: '' }
 
 function MenuIcon() {
   return (
@@ -41,7 +43,7 @@ function CloseIcon() {
 
 export default function App() {
   const [demo] = useState(() => {
-    // GitHub Pages 等纯静态托管无法运行后端，自动进入演示模式
+    // GitHub Pages 纯静态托管没有后端，自动进入演示模式；Render 上的完整版走真实登录
     const staticHost = /\.github\.io$/i.test(window.location.hostname)
     return staticHost || new URLSearchParams(window.location.search).get('demo') === '1'
   })
@@ -86,6 +88,7 @@ export default function App() {
   }
 
   const current = navItems.find((item) => item.key === active)
+  const visibleNav = navItems.filter((item) => !item.adminOnly || user?.role === 'admin')
 
   return (
     <div className="relative h-full overflow-hidden">
@@ -155,6 +158,8 @@ export default function App() {
                     />
                   ) : active === 'profile' ? (
                     <ProfilePage demo={demo} nickname={user.nickname} />
+                  ) : active === 'admin' ? (
+                    <AdminPage nickname={user.nickname} />
                   ) : (
                     <>
                       <h1 className="text-xl font-semibold text-stone-800">{current.label}</h1>
@@ -211,7 +216,7 @@ export default function App() {
             </div>
 
             <nav className="mt-8 space-y-1">
-              {navItems.map((item) => (
+              {visibleNav.map((item) => (
                 <button
                   key={item.key}
                   type="button"

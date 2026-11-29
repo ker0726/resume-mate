@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: resume-mate
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: node server/index.js
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: CORS_ORIGIN
+        value: https://ker0726.github.io

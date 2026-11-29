@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { apiFetch } from '../api.js'
+import { apiFetch, fileUrl } from '../api.js'
 import { SCENE_TYPES } from '../constants.js'
 import { DEMO_RESULT } from '../demoData.js'
 import { BASE_TEMPLATES } from '../resumeTemplates.js'
@@ -38,6 +38,7 @@ export default function DiagnosePage({
   const [submitting, setSubmitting] = useState(false)
   const [notice, setNotice] = useState(null)
   const [templates, setTemplates] = useState([])
+  const [baseTemplates, setBaseTemplates] = useState(demo ? BASE_TEMPLATES : [])
   const [selectedTemplate, setSelectedTemplate] = useState('')
   const [templateNotice, setTemplateNotice] = useState('')
   const [uploadingTemplate, setUploadingTemplate] = useState(false)
@@ -72,7 +73,10 @@ export default function DiagnosePage({
     let cancelled = false
     apiFetch('/api/templates')
       .then((data) => {
-        if (!cancelled) setTemplates(data.templates || [])
+        if (!cancelled) {
+          setTemplates(data.templates || [])
+          if (Array.isArray(data.base) && data.base.length > 0) setBaseTemplates(data.base)
+        }
       })
       .catch(() => {})
     apiFetch('/api/profile')
@@ -325,7 +329,7 @@ export default function DiagnosePage({
               <li key={template.id}>
                 {template.url ? (
                   <a
-                    href={`/${template.url}`}
+                    href={fileUrl(template.url)}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex max-w-[220px] items-center gap-1 rounded-full bg-primary-light/40 px-3 py-1 text-[11px] text-primary hover:bg-primary-light"
@@ -349,7 +353,12 @@ export default function DiagnosePage({
         <div className="mt-4 border-t border-primary/10 pt-3">
           <p className="text-[11px] text-stone-400">没有模板？先用一份基础模板：</p>
           <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {BASE_TEMPLATES.map((template) => {
+            {baseTemplates.length === 0 ? (
+              <p className="rounded-xl bg-white/70 px-3 py-2 text-[11px] text-stone-500">
+                暂无可用基础模板，请稍后再试或联系管理员。
+              </p>
+            ) : null}
+            {baseTemplates.map((template) => {
               const active = selectedTemplate === template.id
               return (
                 <button
@@ -413,7 +422,7 @@ export default function DiagnosePage({
                     }`}
                   >
                     <img
-                      src={`/${photo.url}`}
+                      src={fileUrl(photo.url)}
                       alt={photo.name || '证件照'}
                       className="h-20 w-16 rounded-lg object-cover"
                     />
