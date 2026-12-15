@@ -5,6 +5,7 @@ import ExperienceLibrary from './pages/ExperienceLibrary.jsx'
 import DiagnosePage from './pages/DiagnosePage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
+import LocalDataPage from './pages/LocalDataPage.jsx'
 import TomatoBackground from './components/TomatoBackground.jsx'
 import { DEMO_EXPERIENCES } from './demoData.js'
 import { TomatoIcon } from './components/TomatoArt.jsx'
@@ -14,6 +15,7 @@ const navItems = [
   { key: 'library', label: '经历库', desc: '录入与管理你的经历素材' },
   { key: 'generate', label: '生成简历', desc: '选择场景，按 JD 生成诊断表' },
   { key: 'resumes', label: '我的简历', desc: '历史生成记录' },
+  { key: 'local', label: '本地数据', desc: '浏览器本地存储 CRUD 演示' },
   { key: 'profile', label: '我的', desc: '个人信息与证件照' },
   { key: 'admin', label: '管理后台', desc: '用户与内容管理', adminOnly: true }
 ]
@@ -158,6 +160,8 @@ export default function App() {
                     />
                   ) : active === 'profile' ? (
                     <ProfilePage demo={demo} nickname={user.nickname} />
+                  ) : active === 'local' ? (
+                    <LocalDataPage />
                   ) : active === 'admin' ? (
                     <AdminPage nickname={user.nickname} />
                   ) : (

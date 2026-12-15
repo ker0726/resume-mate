@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { apiFetch } from '../api.js'
-import { CATEGORIES } from '../constants.js'
+import { CATEGORIES, TAG_POOL } from '../constants.js'
 import ProofUploader from '../components/ProofUploader.jsx'
 
 const MAX_TITLE = 60
@@ -47,6 +47,13 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
   const [form, setForm] = useState(() =>
     experience ? formFromExperience(experience, defaultCategory) : emptyForm(defaultCategory)
   )
+  // 核心标签可手动勾选；AI 识别出的技能词单独保留，避免编辑时被覆盖
+  const [selectedTags, setSelectedTags] = useState(() =>
+    (experience?.tags || []).filter((tag) => TAG_POOL.includes(tag))
+  )
+  const [extraTags] = useState(() =>
+    (experience?.tags || []).filter((tag) => !TAG_POOL.includes(tag))
+  )
   const [proofs, setProofs] = useState(() => initialProofs(experience))
   const [newProofs, setNewProofs] = useState([])
   const [error, setError] = useState('')
@@ -59,6 +66,13 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
 
   const updateField = (key) => (event) => {
     setForm((prev) => ({ ...prev, [key]: event.target.value }))
+    if (error) setError('')
+  }
+
+  const toggleTag = (tag) => {
+    setSelectedTags((prev) =>
+      prev.includes(tag) ? prev.filter((item) => item !== tag) : [...prev, tag]
+    )
     if (error) setError('')
   }
 
@@ -129,6 +143,7 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
       metrics: form.metrics.trim(),
       feelings: form.feelings.trim()
     }
+    const nextTags = [...selectedTags, ...extraTags]
 
     const proofList = allProofs.map((item) => ({ url: item.url || null, name: item.name }))
 
@@ -150,6 +165,7 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
         onSaved({
           ...experience,
           ...payloadData,
+          tags: nextTags,
           proofs: proofList,
           file_url: null,
           updated_at: timestamp,
@@ -160,7 +176,7 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
       onSaved({
         id: Date.now(),
         ...payloadData,
-        tags: [],
+        tags: nextTags,
         proofs: proofList,
         file_url: null,
         detail_notes: '',
@@ -173,6 +189,7 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
 
     const payload = new FormData()
     Object.entries(payloadData).forEach(([key, value]) => payload.append(key, value))
+    payload.append('tags', JSON.stringify(nextTags))
     payload.append(
       'proofs',
       JSON.stringify(proofs.map((item) => ({ url: item.url, name: item.name })))
@@ -286,6 +303,36 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
               </option>
             ))}
           </select>
+        </div>
+
+        <div className="col-span-3">
+          <label className="mb-1.5 block text-xs font-medium text-slate-600">
+            核心标签 <span className="text-stone-400">（可手动勾选，最多 8 个）</span>
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {TAG_POOL.map((tag) => {
+              const active = selectedTags.includes(tag)
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => toggleTag(tag)}
+                  className={`rounded-full px-2.5 py-1 text-[11px] transition-colors ${
+                    active
+                      ? 'bg-primary text-white'
+                      : 'bg-white text-stone-500 ring-1 ring-primary/15 hover:bg-primary-light/40'
+                  }`}
+                >
+                  {tag}
+                </button>
+              )
+            })}
+          </div>
+          {extraTags.length > 0 && (
+            <p className="mt-1 text-[11px] text-stone-400">
+              AI 识别的技能：{extraTags.join('、')}
+            </p>
+          )}
         </div>
 
         <div className="col-span-3">

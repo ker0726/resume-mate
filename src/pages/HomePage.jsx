@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiFetch } from '../api.js'
+import { getUiState, setUiState } from '../db.js'
 import HomeOrbit from '../components/HomeOrbit.jsx'
 import ExperienceModal from '../components/ExperienceModal.jsx'
 import FeaturedPicker from '../components/FeaturedPicker.jsx'
@@ -67,14 +68,22 @@ export default function HomePage({
   useEffect(() => {
     if (experiences.length === 0) {
       setFeaturedId(null)
-      return
+      return undefined
     }
-    const stored = storageKey ? Number(window.localStorage.getItem(storageKey)) : null
-    setFeaturedId((prev) => {
-      const current = prev ?? stored
-      if (current && experiences.some((item) => item.id === current)) return current
-      return experiences[0].id
-    })
+    let cancelled = false
+    const restore = async () => {
+      const stored = storageKey ? Number(await getUiState(storageKey)) : null
+      if (cancelled) return
+      setFeaturedId((prev) => {
+        const current = prev ?? stored
+        if (current && experiences.some((item) => item.id === current)) return current
+        return experiences[0].id
+      })
+    }
+    restore()
+    return () => {
+      cancelled = true
+    }
   }, [experiences, storageKey])
 
   const featured = useMemo(
@@ -99,14 +108,14 @@ export default function HomePage({
 
   const handleSelectFeatured = (id) => {
     setFeaturedId(id)
-    if (storageKey) window.localStorage.setItem(storageKey, String(id))
+    if (storageKey) setUiState(storageKey, id)
     setPickerOpen(false)
   }
 
   const handleSaved = (experience) => {
     commitExperiences((prev) => [experience, ...prev])
     setFeaturedId(experience.id)
-    if (storageKey) window.localStorage.setItem(storageKey, String(experience.id))
+    if (storageKey) setUiState(storageKey, experience.id)
     setFormCategory('')
     setPraise(experience)
   }

@@ -16,6 +16,20 @@ export const SCENE_TYPES = [
   { value: 'internship', label: '实习求职' }
 ]
 
+// 核心标签白名单：手动编辑与 AI 打标签共用，AI 也只能从这里选
+export const TAG_POOL = [
+  '领导力',
+  '团队协作',
+  '技术实现',
+  '数据分析',
+  '沟通表达',
+  '组织策划',
+  '抗压能力',
+  '学习能力',
+  '创新思维',
+  '成果量化'
+]
+
 export const categoryLabel = (value) =>
   CATEGORIES.find((item) => item.value === value)?.label || '其他'
 

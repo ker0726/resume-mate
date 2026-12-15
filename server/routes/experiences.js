@@ -368,17 +368,33 @@ router.put('/:id', requireAuth, uploadProofs, (req, res) => {
     proofs
   }
 
+  // 标签可由用户手动勾选；未传时保留原有标签
+  let tags = parseTags(old.tags)
+  if (req.body.tags !== undefined) {
+    let raw
+    try {
+      raw = JSON.parse(req.body.tags)
+    } catch {
+      return fail(400, '标签格式不正确')
+    }
+    if (!Array.isArray(raw)) return fail(400, '标签格式不正确')
+    tags = [...new Set(raw.map((tag) => String(tag).trim()).filter(Boolean))]
+    if (tags.length > 8) return fail(400, '最多保留 8 个标签')
+    if (tags.some((tag) => tag.length > 20)) return fail(400, '单个标签最长 20 个字符')
+  }
+
   try {
     const timestamp = now()
     saveRevision(old)
     db.prepare(
       `UPDATE experiences
-          SET title = ?, category = ?, situation = ?, action = ?, result = ?,
+          SET title = ?, category = ?, tags = ?, situation = ?, action = ?, result = ?,
               metrics = ?, feelings = ?, proofs = ?, file_url = ?, updated_at = ?
         WHERE id = ? AND user_id = ?`
     ).run(
       next.title,
       next.category,
+      JSON.stringify(tags),
       next.situation,
       next.action,
       next.result,
