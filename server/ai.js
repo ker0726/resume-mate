@@ -1,6 +1,9 @@
-// DeepSeek 调用：仅在后端使用，KEY 来自 process.env，绝不输出到前端/日志
-const BASE_URL = 'https://api.deepseek.com'
-const MODEL = 'deepseek-chat'
+// 通义千问（OpenAI 兼容模式）调用：只在后端使用，Key 来自环境变量，绝不输出到前端或日志
+// 说明：官方 DashScope 兼容端点对当前密钥可用；如有独立的 Token Plan 网关，可用 TOKEN_PLAN_BASE_URL 覆盖
+const BASE_URL = (
+  process.env.TOKEN_PLAN_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1'
+).replace(/\/$/, '')
+const MODEL = process.env.TOKEN_PLAN_MODEL || 'qwen3.8-max'
 const TIMEOUT_MS = 40000
 
 // 标签只能从这个池子选，AI 不得新增
@@ -33,10 +36,10 @@ const buildTagUser = (exp) =>
     `量化：${exp.metrics || ''}`
   ].join('\n')
 
-async function callDeepSeekJson({ system, user, retries = 1 }) {
-  const apiKey = process.env.DEEPSEEK_API_KEY
+async function callQwenJson({ system, user, retries = 1 }) {
+  const apiKey = process.env.TOKEN_PLAN_API_KEY
   if (!apiKey) {
-    return { fallback: true, error: '未配置 DEEPSEEK_API_KEY' }
+    return { fallback: true, error: '未配置 TOKEN_PLAN_API_KEY' }
   }
 
   let lastError = ''
@@ -52,6 +55,8 @@ async function callDeepSeekJson({ system, user, retries = 1 }) {
         },
         body: JSON.stringify({
           model: MODEL,
+          // 关闭思考过程，显著降低时延；结构化输出靠 response_format + 提示词约束
+          enable_thinking: false,
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: system },
@@ -72,6 +77,7 @@ async function callDeepSeekJson({ system, user, retries = 1 }) {
         lastError = '模型返回为空'
         continue
       }
+      // 解析失败时进入重试，最终按 fallback 处理，避免把非法 JSON 传给前端
       const parsed = JSON.parse(content)
       return { json: parsed }
     } catch (e) {
@@ -89,15 +95,16 @@ const SCENE_LABELS = {
   internship: '实习求职'
 }
 
-const DIAGNOSE_SYSTEM = `你是一个简历素材诊断助手。你必须只输出一个 json 对象，不要输出任何解释、Markdown 或多余文字。
-任务：根据目标场景与 JD，从用户素材库中筛选证据，输出四列诊断表和必要的追问。
-输出 json 结构示例：{"matches":[{"jd_requirement":"JD 要求要点","evidence":"来自素材库的具体证据","gap":"证据与要求的差距","rewrite":"可直接写进简历的改写句"}],"questions":[{"experience_id":1,"question":"需要用户补充的具体问题"}]}
+const DIAGNOSE_SYSTEM = `你是一个严谨的简历诊断助手。你必须只输出一个 json 对象，不要输出任何解释、Markdown 或多余文字。
+任务：对比用户给出的目标场景 / JD 要求与个人经历库，输出四列诊断表和必要的追问。
+输出 json 结构示例：{"matches":[{"matchScore":75,"jd_requirement":"JD 要求要点","evidence":"来自经历库的具体证据","gap":"证据与要求的差距","rewrite":"可直接写进简历的改写句"}],"questions":[{"experience_id":1,"question":"需要用户补充的具体问题"}]}
 硬性要求：
-1. evidence 只能引用素材库中已有的内容，禁止编造经历、项目、数字或成果；没有对应证据时 evidence 写"暂无素材支撑"。
-2. matches 输出 3-6 条，jd_requirement 概括 JD 的关键要求，gap 明确指出缺什么，rewrite 基于已有证据改写且不得新增事实。
-3. questions 最多 3 条，只针对证据不足、且用户能通过补充细节补齐的点；question 必须具体、一次只问一件事。
-4. questions 里的 experience_id 必须是素材库中真实存在的 id。
-5. 如果素材的"补充细节"里已经包含某个问题的答案，就不要再重复提问。`
+1. matchScore 必须是 0-100 的整数，表示该条要求被现有证据满足的程度，不得虚高。
+2. evidence 只能引用经历库中已有的内容，禁止编造经历、项目、数字或成果；没有对应证据时必须写"无证据"，绝对禁止编造。
+3. matches 输出 3-6 条，jd_requirement 概括 JD 的关键要求，gap 明确指出缺什么，rewrite 基于已有证据改写且不得新增事实。
+4. questions 最多 3 条，只针对证据不足、且用户能通过补充细节补齐的点；question 必须具体、一次只问一件事。
+5. questions 里的 experience_id 必须是经历库中真实存在的 id。
+6. 如果素材的"补充细节"里已经包含某个问题的答案，就不要再重复提问。`
 
 const clip = (value, max) =>
   typeof value === 'string' ? value.trim().slice(0, max) : ''
@@ -127,7 +134,7 @@ export async function diagnoseExperiences({ sceneType, targetName, jdText, exper
     blocks
   ].join('\n')
 
-  const result = await callDeepSeekJson({ system: DIAGNOSE_SYSTEM, user })
+  const result = await callQwenJson({ system: DIAGNOSE_SYSTEM, user })
   if (result.fallback) {
     return { fallback: true, error: result.error, matches: [], questions: [] }
   }
@@ -136,12 +143,16 @@ export async function diagnoseExperiences({ sceneType, targetName, jdText, exper
   const validIds = new Set(experiences.map((exp) => exp.id))
 
   const matches = (Array.isArray(json.matches) ? json.matches : [])
-    .map((item) => ({
-      jd_requirement: clip(item?.jd_requirement, 200),
-      evidence: clip(item?.evidence, 300),
-      gap: clip(item?.gap, 300),
-      rewrite: clip(item?.rewrite, 300)
-    }))
+    .map((item) => {
+      const score = Number(item?.matchScore)
+      return {
+        matchScore: Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : null,
+        jd_requirement: clip(item?.jd_requirement, 200),
+        evidence: clip(item?.evidence, 300),
+        gap: clip(item?.gap, 300),
+        rewrite: clip(item?.rewrite, 300)
+      }
+    })
     .filter((item) => item.jd_requirement)
     .slice(0, 6)
 
@@ -158,7 +169,7 @@ export async function diagnoseExperiences({ sceneType, targetName, jdText, exper
 
 // 核心技能与标签都写入 experiences.tags（按约定合并到同一字段）
 export async function tagExperience(exp) {
-  const result = await callDeepSeekJson({
+  const result = await callQwenJson({
     system: TAG_SYSTEM,
     user: buildTagUser(exp)
   })

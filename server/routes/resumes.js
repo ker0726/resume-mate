@@ -80,6 +80,7 @@ router.post('/diagnose', requireAuth, async (req, res) => {
 
   // AI 不可用时只返回空模板，不落库，前端展示预置空表
   if (diagnosis.fallback) {
+    console.error('[resumes] diagnose fallback:', diagnosis.error)
     return res.json({
       resume_id: null,
       fallback: true,

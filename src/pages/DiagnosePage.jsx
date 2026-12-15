@@ -102,7 +102,7 @@ export default function DiagnosePage({
   const handleDiagnose = async () => {
     const jd = jdText.trim()
     if (jd.length < 20) {
-      setFormError('请粘贴至少 20 个字符的 JD 或目标要求')
+      setFormError('请先输入要求（至少 20 字）再开始诊断')
       return
     }
     setFormError('')
@@ -133,13 +133,13 @@ export default function DiagnosePage({
       setResumeId(data.resume_id)
       setFallback(Boolean(data.fallback))
       if (data.fallback) {
-        setNotice({ tone: 'amber', text: 'AI 诊断暂不可用，已展示四列空模板，请稍后重试。' })
+        setNotice({ tone: 'amber', text: 'AI 服务暂不可用，请检查网络或额度后重试。' })
       }
     } catch (err) {
       if (err.name === 'AbortError') {
         setNotice({ tone: 'amber', text: '已取消本次诊断。' })
       } else {
-        setFormError(err.message || '诊断失败，请稍后重试')
+        setFormError(err.message || 'AI 服务暂不可用，请检查网络或额度后重试')
       }
     } finally {
       setDiagnosing(false)

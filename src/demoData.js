@@ -1,18 +1,21 @@
 export const DEMO_RESULT = {
   matches: [
     {
+      matchScore: 88,
       jd_requirement: '具备数据分析与结果量化能力',
       evidence: '数学建模竞赛省级二等奖：负责数据清洗与模型实现，全省前 15%',
       gap: '缺少业务指标口径的说明',
       rewrite: '独立完成数据清洗与建模，方案在全省前 15% 队伍中获省级二等奖'
     },
     {
+      matchScore: 72,
       jd_requirement: '能独立推进项目并协调多方',
       evidence: '省级大创乡村教育调研：走访 5 所学校、访谈 18 人，报告被项目组采纳',
       gap: '未体现跨团队沟通的具体做法',
       rewrite: '主导 5 所学校调研，完成 18 人次访谈，产出报告被项目组直接采纳'
     },
     {
+      matchScore: 56,
       jd_requirement: '具备活动策划与执行经验',
       evidence: '迎新晚会舞台统筹：统筹 12 个节目，晚会按计划完成无事故',
       gap: '缺少突发情况处理细节',
