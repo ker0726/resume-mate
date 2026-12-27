@@ -9,6 +9,7 @@ import { TomatoIcon } from './components/TomatoArt.jsx'
 import { showInfo } from './components/Toast.js'
 import { rescheduleReminders, setReminderViewHandler } from './reminders.js'
 import { apiFetch } from './api.js'
+import { getUiState, setUiState } from './db.js'
 
 // 非首屏页面按需加载：首屏只下载首页所需代码，弱网下打开更快
 const ExperienceLibrary = lazy(() => import('./pages/ExperienceLibrary.jsx'))
@@ -43,9 +44,6 @@ const navItems = [
 ]
 
 const DEMO_USER = { id: 0, nickname: '演示同学', role: 'user', created_at: '' }
-
-// 新手教学：看过一次就写标记，之后不再自动弹出
-const TUTORIAL_SEEN_KEY = 'resume-mate-tutorial-seen'
 
 function MenuIcon() {
   return (
@@ -88,22 +86,23 @@ export default function App() {
   // 首次登录自动弹一次新手教学
   useEffect(() => {
     if (!user) return
-    let seen = ''
-    try {
-      seen = window.localStorage.getItem(TUTORIAL_SEEN_KEY) || ''
-    } catch {
-      seen = ''
+    let cancelled = false
+    getUiState('tutorial_seen')
+      .then((seen) => {
+        if (!cancelled && !seen) setTutorialOpen(true)
+      })
+      .catch(() => {
+        if (!cancelled) setTutorialOpen(true)
+      })
+    return () => {
+      cancelled = true
     }
-    if (!seen) setTutorialOpen(true)
   }, [user])
 
   const closeTutorial = () => {
     setTutorialOpen(false)
-    try {
-      window.localStorage.setItem(TUTORIAL_SEEN_KEY, '1')
-    } catch {
-      // 隐私模式下写不进去也不影响使用
-    }
+    // 隐私模式下写不进去也不影响使用
+    setUiState('tutorial_seen', '1')
   }
 
   useEffect(() => {
