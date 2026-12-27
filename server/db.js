@@ -3,7 +3,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { BASE_TEMPLATES } from './baseTemplates.js'
 
-const dataDir = path.join(import.meta.dirname, 'data')
+// 桌面版把数据目录指到用户目录（RM_DATA_DIR），网页版仍在 server/data
+const dataDir = process.env.RM_DATA_DIR
+  ? path.resolve(process.env.RM_DATA_DIR)
+  : path.join(import.meta.dirname, 'data')
 fs.mkdirSync(dataDir, { recursive: true })
 
 const db = new Database(path.join(dataDir, 'resumemate.db'))

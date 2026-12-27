@@ -18,7 +18,9 @@ import { ensureAdminAccount } from './seed.js'
 const app = express()
 const PORT = Number(process.env.PORT) || 3000
 const distDir = path.join(import.meta.dirname, '..', 'dist')
-const uploadsDir = path.join(import.meta.dirname, 'uploads')
+const uploadsDir = process.env.RM_DATA_DIR
+  ? path.join(path.resolve(process.env.RM_DATA_DIR), 'uploads')
+  : path.join(import.meta.dirname, 'uploads')
 
 fs.mkdirSync(uploadsDir, { recursive: true })
 ensureAdminAccount()
