@@ -23,6 +23,25 @@ const getFreePort = () =>
     })
   })
 
+// 浏览器把 localStorage 按「源」隔离，源里含端口，
+// 端口每次都变的话本地数据模块等于每次换一个空抽屉，所以优先用固定端口
+const PREFERRED_PORT = 45871
+
+const isPortAvailable = (port) =>
+  new Promise((resolve) => {
+    const server = net.createServer()
+    server.unref()
+    server.once('error', () => resolve(false))
+    server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)))
+  })
+
+const pickPort = async () => {
+  if (await isPortAvailable(PREFERRED_PORT)) return PREFERRED_PORT
+  // 端口被别的程序占用时退到随机端口，界面照常可用，只是本地模块存储不连续
+  console.warn(`[desktop] 端口 ${PREFERRED_PORT} 被占用，改用随机端口`)
+  return getFreePort()
+}
+
 const waitForServer = async (timeoutMs = 30000) => {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
@@ -48,7 +67,7 @@ async function startLocalServer() {
   process.env.RM_DESKTOP = '1'
   process.env.NODE_ENV = app.isPackaged ? 'production' : 'development'
 
-  serverPort = await getFreePort()
+  serverPort = await pickPort()
   process.env.PORT = String(serverPort)
 
   await import(new URL('../server/index.js', import.meta.url).href)

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ResumeMate · 迭代记录（仓库提交历史镜像）</title>
+    <style>
+      :root {
+        --bg: #fdf6ec;
+        --card: #fffdf8;
+        --line: #efe2cd;
+        --ink: #44403c;
+        --muted: #8b8378;
+        --brand: #b45309;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        line-height: 1.7;
+      }
+      .wrap { max-width: 860px; margin: 0 auto; padding: 40px 20px 64px; }
+      h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: 0.02em; }
+      .sub { color: var(--muted); font-size: 13px; margin: 0 0 26px; }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 20px 22px;
+        margin-bottom: 18px;
+      }
+      h2 { font-size: 15px; margin: 0 0 12px; }
+      .links { display: grid; gap: 10px; }
+      .links a {
+        display: block;
+        text-decoration: none;
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 14px;
+        transition: border-color 0.15s, background 0.15s;
+      }
+      .links a:hover { border-color: #d9b98a; background: #fff9ef; }
+      .links b { color: var(--brand); font-weight: 600; }
+      .links span { display: block; color: var(--muted); font-size: 12px; word-break: break-all; }
+      .round { display: flex; gap: 12px; padding: 12px 0; border-top: 1px dashed var(--line); }
+      .round:first-of-type { border-top: 0; padding-top: 0; }
+      .badge {
+        flex: 0 0 auto;
+        width: 30px; height: 30px; border-radius: 10px;
+        background: #f6e7ce; color: #92400e;
+        font-size: 13px; font-weight: 600;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .round p { margin: 0; font-size: 13px; }
+      .round p em { font-style: normal; color: var(--muted); font-size: 12px; }
+      ol { margin: 0; padding: 0; list-style: none; }
+      ol li {
+        display: flex; gap: 12px; align-items: baseline;
+        padding: 9px 0; border-top: 1px dashed var(--line); font-size: 13px;
+      }
+      ol li:first-child { border-top: 0; }
+      code {
+        font-family: ui-monospace, Consolas, monospace;
+        background: #f6efe2; color: #92400e;
+        border-radius: 6px; padding: 1px 6px; font-size: 12px;
+      }
+      .msg { color: var(--ink); }
+      .tip { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+      footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 26px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>ResumeMate · 迭代记录</h1>
+      <p class="sub">
+        这是 git 提交历史的镜像页。如果你的网络打不开 github.com，看这一页就能核对提交记录；
+        需要源码请看同目录的源码压缩包（内含 .git，可本地执行 git log）。
+      </p>
+
+      <div class="card">
+        <h2>入口</h2>
+        <div class="links">
+          <a href="https://github.com/ker0726/resume-mate" target="_blank" rel="noreferrer">
+            <b>GitHub 仓库（源码）</b>
+            <span>https://github.com/ker0726/resume-mate</span>
+          </a>
+          <a href="./index.html">
+            <b>网页演示</b>
+            <span>本站首页，演示模式可直接体验经历库与诊断流程</span>
+          </a>
+          <a href="./download.html">
+            <b>桌面版安装包下载</b>
+            <span>Windows 安装包 ResumeMate-Setup-0.1.0.exe</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>三轮核心迭代</h2>
+        <div class="round">
+          <div class="badge">1</div>
+          <p>
+            数据层从 localStorage 换成真实 SQLite（sql.js），建 experiences / resumes / tags 三张表，
+            旧数据一次性自动迁移，设置页可看行数并导出 .db 文件。<br />
+            <em>52e7661 · 066f32a · 156ad54</em>
+          </p>
+        </div>
+        <div class="round">
+          <div class="badge">2</div>
+          <p>
+            封装成 Windows 桌面应用：Electron 33 + 内置 Express 服务，数据库落到用户目录，
+            产出 NSIS 安装包并可分发。<br />
+            <em>f3326f3 · 2ad5995 · fd2d462</em>
+          </p>
+        </div>
+        <div class="round">
+          <div class="badge">3</div>
+          <p>
+            分发与下载：GitHub Release 附件、国内加速下载页、一键打包脚本（自动切换 Electron 原生驱动）。<br />
+            <em>5d8ed49</em>
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>提交记录（最新在上）</h2>
+        <ol>
+          <li><code>5d8ed49</code><span class="msg">feat(web): 新增 download.html 下载页，提供国内加速下载入口</span></li>
+          <li><code>fd2d462</code><span class="msg">build(desktop): 一键打包脚本，自动切换 Electron 驱动并生成安装包</span></li>
+          <li><code>2ad5995</code><span class="msg">build(desktop): electron-builder 打包配置与安装包图标</span></li>
+          <li><code>f3326f3</code><span class="msg">feat(desktop): Electron 封装，本地服务 + 用户目录数据</span></li>
+          <li><code>156ad54</code><span class="msg">refactor(app): 新手教学标记改走 db 界面状态接口，页面不再直接读写 localStorage</span></li>
+          <li><code>066f32a</code><span class="msg">feat(settings): 数据库信息块，展示三张表行数与文件大小，支持导出 .db</span></li>
+          <li><code>52e7661</code><span class="msg">feat(db): 数据层迁移到真实 SQLite（sql.js），三张表 experiences/resumes/tags</span></li>
+          <li><code>0c434ce</code><span class="msg">perf: 首屏代码拆分与内联加载骨架，弱网打开更快</span></li>
+        </ol>
+        <p class="tip">
+          本地核对方式：解压源码包后进入 resume-mate 目录，执行 <code>git log --oneline --graph</code>。
+        </p>
+      </div>
+
+      <footer>ResumeMate · 大学生经历库与简历助手</footer>
+    </div>
+  </body>
+</html>

@@ -1,7 +1,7 @@
 {
   "name": "resume-mate",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ResumeMate · 大学生经历库与简历助手（本地优先，数据不上传）",
   "author": "ResumeMate",
   "main": "electron/main.js",
@@ -24,7 +24,6 @@
     "pdf-parse": "^2.4.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "sql.js": "^1.17.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
@@ -33,6 +32,7 @@
     "electron": "^33.2.1",
     "electron-builder": "^25.1.8",
     "postcss": "^8.5.33",
+    "sql.js": "^1.17.0",
     "tailwindcss": "^3.4.19",
     "vite": "^5.4.21"
   },
@@ -44,6 +44,7 @@
   "build": {
     "appId": "com.resumemate.desktop",
     "productName": "ResumeMate",
+    "compression": "maximum",
     "directories": {
       "output": "release",
       "buildResources": "build"
