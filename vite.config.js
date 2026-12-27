@@ -15,6 +15,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // release/ 是打包产物，体积大且会被 electron-builder 锁住，不监听
+    watch: {
+      ignored: ['**/release/**']
+    },
     proxy: {
       '/api': 'http://localhost:3000',
       '/uploads': 'http://localhost:3000'
