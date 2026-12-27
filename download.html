@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>下载 ResumeMate 桌面版</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #3b3531;
+        --muted: #7a6f68;
+        --paper: #fffbf2;
+        --card: #ffffff;
+        --line: #efe3d6;
+        --primary: #e2603f;
+        --primary-dark: #c94e30;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(circle at 20% 0%, #ffe9d6 0%, var(--paper) 45%, #fdf6ec 100%);
+        color: var(--ink);
+        font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+        display: flex;
+        justify-content: center;
+        padding: 48px 20px 64px;
+      }
+      .wrap {
+        width: 100%;
+        max-width: 720px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(226, 96, 63, 0.1);
+        color: var(--primary-dark);
+        font-size: 13px;
+      }
+      h1 {
+        margin: 18px 0 8px;
+        font-size: 30px;
+        letter-spacing: 0.02em;
+      }
+      .sub {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.7;
+      }
+      .card {
+        margin-top: 28px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        padding: 26px;
+        box-shadow: 0 18px 40px -28px rgba(93, 64, 45, 0.55);
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .meta span {
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #fdf3e7;
+      }
+      .actions {
+        display: grid;
+        gap: 12px;
+        margin-top: 20px;
+      }
+      a.dl {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 16px 20px;
+        border-radius: 16px;
+        text-decoration: none;
+        border: 1px solid var(--line);
+        background: #fffdf9;
+        color: var(--ink);
+        transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      a.dl:hover {
+        transform: translateY(-1px);
+        border-color: rgba(226, 96, 63, 0.45);
+        box-shadow: 0 14px 26px -20px rgba(226, 96, 63, 0.9);
+      }
+      a.dl strong {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      a.dl small {
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 400;
+      }
+      a.dl .go {
+        flex: none;
+        padding: 8px 16px;
+        border-radius: 999px;
+        background: var(--primary);
+        color: #fff;
+        font-size: 13px;
+      }
+      a.dl.primary {
+        border-color: rgba(226, 96, 63, 0.5);
+        background: #fff7f0;
+      }
+      ol {
+        margin: 18px 0 0;
+        padding-left: 20px;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.9;
+      }
+      .note {
+        margin-top: 18px;
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: #fdf3e7;
+        color: #8a6a52;
+        font-size: 13px;
+        line-height: 1.8;
+      }
+      footer {
+        margin-top: 26px;
+        text-align: center;
+        color: #a3938a;
+        font-size: 12px;
+      }
+      footer a {
+        color: var(--primary-dark);
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <span class="badge">Windows x64 · 免安装依赖</span>
+      <h1>下载 ResumeMate 桌面版</h1>
+      <p class="sub">
+        经历库 → JD 诊断 → 简历生成 → 投递追踪，一站式本地应用。数据全部存在你自己的电脑上，不上传服务器。
+      </p>
+
+      <div class="card">
+        <div class="meta">
+          <span>版本 v0.1.0</span>
+          <span>大小 118.8 MB</span>
+          <span>Windows 10 / 11</span>
+          <span>exe 安装包</span>
+        </div>
+
+        <div class="actions">
+          <a
+            class="dl primary"
+            href="https://ghproxy.net/https://github.com/ker0726/resume-mate/releases/download/v0.1.0/ResumeMate-Setup-0.1.0.exe"
+            rel="noreferrer"
+          >
+            <span>
+              <strong>国内加速下载（推荐）</strong>
+              <small>ghproxy 镜像，国内一般能满速</small>
+            </span>
+            <span class="go">下载</span>
+          </a>
+          <a
+            class="dl"
+            href="https://gh-proxy.com/https://github.com/ker0726/resume-mate/releases/download/v0.1.0/ResumeMate-Setup-0.1.0.exe"
+            rel="noreferrer"
+          >
+            <span>
+              <strong>备用加速下载</strong>
+              <small>上面那个下载失败时换这个</small>
+            </span>
+            <span class="go">下载</span>
+          </a>
+          <a
+            class="dl"
+            href="https://github.com/ker0726/resume-mate/releases/download/v0.1.0/ResumeMate-Setup-0.1.0.exe"
+            rel="noreferrer"
+          >
+            <span>
+              <strong>GitHub 直连（慢）</strong>
+              <small>海外网络或前两个都失败时使用</small>
+            </span>
+            <span class="go">下载</span>
+          </a>
+        </div>
+
+        <ol>
+          <li>双击 <code>ResumeMate-Setup-0.1.0.exe</code>，可自选安装目录</li>
+          <li>装完桌面和开始菜单会生成 ResumeMate 快捷方式</li>
+          <li>首次启动自动建库，无需联网、无需账号</li>
+        </ol>
+
+        <div class="note">
+          安装包没有代码签名，Windows 可能提示「已保护你的电脑」：点「更多信息」→「仍要运行」即可。数据存放在
+          <code>%APPDATA%\resume-mate\data</code>，卸载重装不会丢。
+        </div>
+      </div>
+
+      <footer>
+        想看网页演示版？
+        <a href="https://ker0726.github.io/resume-mate/">点这里</a>
+        · 源码 <a href="https://github.com/ker0726/resume-mate">ker0726/resume-mate</a>
+      </footer>
+    </div>
+  </body>
+</html>
