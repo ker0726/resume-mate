@@ -1,14 +1,6 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import AuthPage from './pages/AuthPage.jsx'
 import HomePage from './pages/HomePage.jsx'
-import ExperienceLibrary from './pages/ExperienceLibrary.jsx'
-import DiagnosePage from './pages/DiagnosePage.jsx'
-import ProfilePage from './pages/ProfilePage.jsx'
-import SettingsPage from './pages/SettingsPage.jsx'
-import PrivacyPage from './pages/PrivacyPage.jsx'
-import ResumesPage from './pages/ResumesPage.jsx'
-import AdminPage from './pages/AdminPage.jsx'
-import LocalDataPage from './pages/LocalDataPage.jsx'
 import TomatoBackground from './components/TomatoBackground.jsx'
 import OfflineBanner from './components/OfflineBanner.jsx'
 import TutorialModal from './components/TutorialModal.jsx'
@@ -17,6 +9,27 @@ import { TomatoIcon } from './components/TomatoArt.jsx'
 import { showInfo } from './components/Toast.js'
 import { rescheduleReminders, setReminderViewHandler } from './reminders.js'
 import { apiFetch } from './api.js'
+
+// 非首屏页面按需加载：首屏只下载首页所需代码，弱网下打开更快
+const ExperienceLibrary = lazy(() => import('./pages/ExperienceLibrary.jsx'))
+const DiagnosePage = lazy(() => import('./pages/DiagnosePage.jsx'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx'))
+const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'))
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage.jsx'))
+const ResumesPage = lazy(() => import('./pages/ResumesPage.jsx'))
+const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
+const LocalDataPage = lazy(() => import('./pages/LocalDataPage.jsx'))
+
+// 页面切换时的轻量占位，避免出现空白
+function PageFallback() {
+  return (
+    <div className="mt-4 space-y-2">
+      <div className="h-3 w-1/3 animate-pulse rounded bg-stone-200/70" />
+      <div className="h-2.5 w-2/3 animate-pulse rounded bg-stone-200/60" />
+      <p className="pt-1 text-center text-[10px] text-stone-400">正在打开…</p>
+    </div>
+  )
+}
 
 const navItems = [
   { key: 'library', label: '经历库', desc: '录入与管理你的经历素材' },
@@ -218,6 +231,7 @@ export default function App() {
                 />
               ) : (
                 <div className="mx-auto max-w-5xl px-8 pb-12 pt-1">
+                  <Suspense fallback={<PageFallback />}>
                   {active === 'library' ? (
                     <ExperienceLibrary
                       demo={demo}
@@ -254,6 +268,7 @@ export default function App() {
                       </div>
                     </>
                   )}
+                  </Suspense>
                 </div>
               )}
             </main>
