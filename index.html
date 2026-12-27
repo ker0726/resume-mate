@@ -3,11 +3,64 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=1280" />
-    <title>ResumeMate</title>
-    <script type="module" crossorigin src="/resume-mate/assets/index-BcuEx9B1.js"></script>
-    <link rel="stylesheet" crossorigin href="/resume-mate/assets/index-B5Ss_kin.css">
+    <meta name="theme-color" content="#FFFBF2" />
+    <title>ResumeMate · 大学生经历库与简历助手</title>
+    <!-- 视频面试的面部模型走 CDN，提前握手，减少首次点击后的等待 -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
+    <style>
+      /* 首屏骨架：JS 未下载完也能立刻看到内容，避免白屏 */
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: #fffbf2;
+        font-family: 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+        color: #8a6a52;
+        letter-spacing: 0.18em;
+      }
+      #boot .mark {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        border: 1px solid rgba(228, 87, 61, 0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        color: #c9432e;
+        animation: boot-breathe 1.6s ease-in-out infinite;
+      }
+      #boot .tip {
+        font-size: 11px;
+        opacity: 0.7;
+      }
+      @keyframes boot-breathe {
+        0%,
+        100% {
+          transform: scale(0.96);
+          box-shadow: 0 0 0 rgba(228, 87, 61, 0);
+        }
+        50% {
+          transform: scale(1.04);
+          box-shadow: 0 8px 24px rgba(228, 87, 61, 0.18);
+        }
+      }
+    </style>
+    <script type="module" crossorigin src="/resume-mate/assets/index-iK1RjNiZ.js"></script>
+    <link rel="modulepreload" crossorigin href="/resume-mate/assets/react-nf7bT_Uh.js">
+    <link rel="stylesheet" crossorigin href="/resume-mate/assets/index-CYiZBa3u.css">
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot">
+        <div class="mark">R</div>
+        <div class="tip">正在准备你的经历库…</div>
+      </div>
+    </div>
   </body>
 </html>
