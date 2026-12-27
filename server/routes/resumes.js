@@ -8,6 +8,7 @@ import { extractText } from '../extractText.js'
 import { extractDocxHeadings, fillDocxTemplate } from '../docxFill.js'
 import { extractXlsxHeadings, extractXlsxNotes, fillXlsxTemplate } from '../xlsxFill.js'
 import { classifyHeading, extractAcademic, normalize } from '../sectionMatch.js'
+import { EXPORTS_DIR, resolveDataFile } from '../paths.js'
 
 const router = Router()
 
@@ -444,7 +445,8 @@ const mergeResumeContent = (previous, next) => {
 }
 
 // 导出的简历落盘留痕：用户可以在主题页随时打开，并对每份文件表态是否满意
-const EXPORT_DIR = path.join(import.meta.dirname, '..', 'uploads', 'exports')
+// 目录同样跟着数据目录走（桌面版在用户目录，升级安装不会丢）
+const EXPORT_DIR = EXPORTS_DIR
 
 const saveExportFile = ({ userId, resumeId, topicId, templateId, templateName, fileName, ext, buffer, content }) => {
   fs.mkdirSync(EXPORT_DIR, { recursive: true })
@@ -495,7 +497,7 @@ router.get('/:id/exports/:exportId/file', requireAuth, (req, res) => {
     .prepare('SELECT * FROM resume_exports WHERE id = ? AND user_id = ?')
     .get(req.params.exportId, req.userId)
   if (!row) return res.status(404).json({ error: '文件不存在' })
-  const full = path.join(import.meta.dirname, '..', row.file_path)
+  const full = resolveDataFile(row.file_path)
   if (!fs.existsSync(full)) return res.status(404).json({ error: '文件已丢失，请重新导出' })
   const mime =
     row.ext === 'html'
@@ -569,7 +571,7 @@ router.post('/:id/export', requireAuth, async (req, res) => {
       template = { ...template, name: tpl.name || '我的模板' }
       try {
         // 读取用户上传的模板，提取其栏目结构作为参考
-        const filePath = path.join(import.meta.dirname, '..', tpl.url)
+        const filePath = resolveDataFile(tpl.url)
         const buffer = fs.readFileSync(filePath)
         const { text } = await extractText({ buffer, filename: tpl.name || tpl.url })
         template.structure = text.slice(0, 3000)
@@ -668,7 +670,7 @@ router.post('/:id/export-file', requireAuth, async (req, res) => {
     })
   }
 
-  const filePath = path.join(import.meta.dirname, '..', tpl.url)
+  const filePath = resolveDataFile(tpl.url)
   if (!fs.existsSync(filePath)) {
     return res.status(404).json({ error: '模板文件已丢失，请重新上传' })
   }

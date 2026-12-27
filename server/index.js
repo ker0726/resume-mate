@@ -14,14 +14,14 @@ import ocrRouter from './routes/ocr.js'
 import insightRouter from './routes/insight.js'
 import topicsRouter from './routes/topics.js'
 import { ensureAdminAccount } from './seed.js'
+import { UPLOADS_DIR, migrateLegacyUploads } from './paths.js'
 
 const app = express()
 const PORT = Number(process.env.PORT) || 3000
 const distDir = path.join(import.meta.dirname, '..', 'dist')
-const uploadsDir = process.env.RM_DATA_DIR
-  ? path.join(path.resolve(process.env.RM_DATA_DIR), 'uploads')
-  : path.join(import.meta.dirname, 'uploads')
+const uploadsDir = UPLOADS_DIR
 
+migrateLegacyUploads()
 fs.mkdirSync(uploadsDir, { recursive: true })
 ensureAdminAccount()
 

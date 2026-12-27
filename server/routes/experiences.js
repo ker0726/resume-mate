@@ -7,10 +7,11 @@ import db from '../db.js'
 import { requireAuth } from '../auth.js'
 import { tagExperience } from '../ai.js'
 import { isAllowedFile, decodeFilename, SUPPORTED_HINT } from '../fileTypes.js'
+import { UPLOADS_DIR, removeDataFile } from '../paths.js'
 
 const router = Router()
 
-const uploadDir = path.join(import.meta.dirname, '..', 'uploads')
+const uploadDir = UPLOADS_DIR
 fs.mkdirSync(uploadDir, { recursive: true })
 
 const CATEGORIES = [
@@ -294,8 +295,7 @@ router.delete('/:id', requireAuth, (req, res) => {
   const urls = new Set(parseProofs(row.proofs).map((item) => item.url))
   if (row.file_url) urls.add(row.file_url)
   for (const url of urls) {
-    const filePath = path.join(import.meta.dirname, '..', url.replace(/^uploads\//, ''))
-    fs.unlink(filePath, () => {})
+    removeDataFile(url)
   }
 
   res.json({ ok: true })

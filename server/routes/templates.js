@@ -6,10 +6,11 @@ import { randomBytes } from 'node:crypto'
 import db from '../db.js'
 import { requireAuth } from '../auth.js'
 import { isAllowedFile, decodeFilename, SUPPORTED_HINT } from '../fileTypes.js'
+import { UPLOADS_DIR, removeDataFile } from '../paths.js'
 
 const router = Router()
 
-const uploadDir = path.join(import.meta.dirname, '..', 'uploads')
+const uploadDir = UPLOADS_DIR
 fs.mkdirSync(uploadDir, { recursive: true })
 
 const now = () => new Date().toISOString()
@@ -20,7 +21,7 @@ const upload = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => cb(null, uploadDir),
     filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase()
+      const ext = path.extname(decodeFilename(file.originalname)).toLowerCase()
       cb(null, `tpl-${Date.now()}-${randomBytes(4).toString('hex')}${ext}`)
     }
   }),
@@ -100,8 +101,7 @@ router.delete('/:id', requireAuth, (req, res) => {
   if (!row) return res.status(404).json({ error: '模板不存在' })
 
   db.prepare('DELETE FROM resume_templates WHERE id = ?').run(row.id)
-  const filePath = path.join(import.meta.dirname, '..', row.url.replace(/^uploads\//, ''))
-  fs.unlink(filePath, () => {})
+  removeDataFile(row.url)
 
   res.json({ templates: list(req.userId) })
 })

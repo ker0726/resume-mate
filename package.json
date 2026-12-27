@@ -1,7 +1,7 @@
 {
   "name": "resume-mate",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "ResumeMate · 大学生经历库与简历助手（本地优先，数据不上传）",
   "author": "ResumeMate",
   "main": "electron/main.js",

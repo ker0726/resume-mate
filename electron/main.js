@@ -94,16 +94,53 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => mainWindow.show())
 
-  // 外部链接交给系统浏览器，不在应用内开新窗口
+  const isLocalUrl = (url) => url.startsWith(`http://127.0.0.1:${serverPort}`)
+  const session = mainWindow.webContents.session
+
+  // 下载：交给系统「另存为」对话框，保存完在资源管理器里定位文件
+  session.on('will-download', (event, item) => {
+    try {
+      item.setSaveDialogOptions({
+        title: '保存文件',
+        defaultPath: path.join(app.getPath('downloads'), item.getFilename()),
+        buttonLabel: '保存'
+      })
+    } catch (e) {
+      console.warn('[desktop] 设置下载对话框失败', e.message)
+    }
+    item.once('done', (_e, state) => {
+      if (state === 'completed') shell.showItemInFolder(item.getSavePath())
+    })
+  })
+
+  // 简历导出的下载地址是接口链接，不能再开一个空白窗口把 JSON 显示出来，直接走下载
+  const startDownload = (url) => {
+    try {
+      session.downloadURL(url)
+    } catch (e) {
+      console.warn('[desktop] 触发下载失败', e.message)
+    }
+  }
+
+  // 外部链接交给系统浏览器；本地接口的文件链接改走下载
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isLocalUrl(url)) {
+      startDownload(url)
+      return { action: 'deny' }
+    }
     if (/^https?:/i.test(url)) shell.openExternal(url)
     return { action: 'deny' }
   })
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith(`http://127.0.0.1:${serverPort}`)) {
-      event.preventDefault()
-      if (/^https?:/i.test(url)) shell.openExternal(url)
+    if (isLocalUrl(url)) {
+      if (/\/api\/.+\/file(\?|$)/.test(url)) {
+        event.preventDefault()
+        startDownload(url)
+      }
+      return
     }
+    event.preventDefault()
+    if (/^https?:/i.test(url)) shell.openExternal(url)
   })
 
   mainWindow.loadURL(`http://127.0.0.1:${serverPort}/`)

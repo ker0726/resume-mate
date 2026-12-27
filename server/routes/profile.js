@@ -5,10 +5,12 @@ import path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import db from '../db.js'
 import { requireAuth } from '../auth.js'
+import { UPLOADS_DIR, resolveDataFile } from '../paths.js'
+import { decodeFilename } from '../fileTypes.js'
 
 const router = Router()
 
-const uploadDir = path.join(import.meta.dirname, '..', 'uploads')
+const uploadDir = UPLOADS_DIR
 fs.mkdirSync(uploadDir, { recursive: true })
 
 const now = () => new Date().toISOString()
@@ -44,7 +46,8 @@ const MAX_PHOTOS = 8
 const photoStorage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadDir),
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || '.jpg'
+    // 扩展名按 MIME 推断，避免把中文文件名里的乱码带进路径
+    const ext = file.mimetype === 'image/png' ? '.png' : file.mimetype === 'image/webp' ? '.webp' : '.jpg'
     cb(null, `photo-${Date.now()}-${randomBytes(4).toString('hex')}${ext}`)
   }
 })
@@ -151,7 +154,7 @@ router.post('/photos', requireAuth, runPhotoUpload, (req, res) => {
     'INSERT INTO user_photos (user_id, url, name, created_at) VALUES (?, ?, ?, ?)'
   )
   for (const file of files) {
-    insert.run(req.userId, `uploads/${file.filename}`, file.originalname, now())
+    insert.run(req.userId, `uploads/${file.filename}`, decodeFilename(file.originalname), now())
   }
 
   res.status(201).json({ photos: listPhotos(req.userId) })
@@ -164,7 +167,7 @@ router.delete('/photos/:id', requireAuth, (req, res) => {
   if (!row) return res.status(404).json({ error: '证件照不存在' })
 
   db.prepare('DELETE FROM user_photos WHERE id = ?').run(row.id)
-  const filePath = path.join(import.meta.dirname, '..', row.url.replace(/^uploads\//, ''))
+  const filePath = resolveDataFile(row.url)
   fs.unlink(filePath, () => {})
 
   res.json({ photos: listPhotos(req.userId) })
