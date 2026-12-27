@@ -12,9 +12,14 @@
   "dependencies": {
     "better-sqlite3": "^12.11.1",
     "express": "^4.22.3",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.13.1",
     "multer": "^2.5.0",
+    "nodemailer": "^11.4.1",
+    "pdf-parse": "^2.4.5",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.7.0",

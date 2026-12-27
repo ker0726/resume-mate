@@ -4,11 +4,18 @@ import HomePage from './pages/HomePage.jsx'
 import ExperienceLibrary from './pages/ExperienceLibrary.jsx'
 import DiagnosePage from './pages/DiagnosePage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
+import SettingsPage from './pages/SettingsPage.jsx'
+import PrivacyPage from './pages/PrivacyPage.jsx'
+import ResumesPage from './pages/ResumesPage.jsx'
 import AdminPage from './pages/AdminPage.jsx'
 import LocalDataPage from './pages/LocalDataPage.jsx'
 import TomatoBackground from './components/TomatoBackground.jsx'
+import OfflineBanner from './components/OfflineBanner.jsx'
+import TutorialModal from './components/TutorialModal.jsx'
 import { DEMO_EXPERIENCES } from './demoData.js'
 import { TomatoIcon } from './components/TomatoArt.jsx'
+import { showInfo } from './components/Toast.js'
+import { rescheduleReminders, setReminderViewHandler } from './reminders.js'
 import { apiFetch } from './api.js'
 
 const navItems = [
@@ -17,10 +24,15 @@ const navItems = [
   { key: 'resumes', label: '我的简历', desc: '历史生成记录' },
   { key: 'local', label: '本地数据', desc: '浏览器本地存储 CRUD 演示' },
   { key: 'profile', label: '我的', desc: '个人信息与证件照' },
+  { key: 'settings', label: '设置', desc: '数据管理与隐私说明' },
+  { key: 'privacy', label: '隐私说明', desc: '数据存在哪里，AI 会看到什么' },
   { key: 'admin', label: '管理后台', desc: '用户与内容管理', adminOnly: true }
 ]
 
 const DEMO_USER = { id: 0, nickname: '演示同学', role: 'user', created_at: '' }
+
+// 新手教学：看过一次就写标记，之后不再自动弹出
+const TUTORIAL_SEEN_KEY = 'resume-mate-tutorial-seen'
 
 function MenuIcon() {
   return (
@@ -52,8 +64,34 @@ export default function App() {
   const [user, setUser] = useState(demo ? DEMO_USER : null)
   const [demoExperiences, setDemoExperiences] = useState(DEMO_EXPERIENCES)
   const [checking, setChecking] = useState(!demo)
-  const [active, setActive] = useState('home')
+  const [active, setActive] = useState(() =>
+    window.location.pathname.replace(/\/+$/, '').endsWith('/privacy') ? 'privacy' : 'home'
+  )
   const [navOpen, setNavOpen] = useState(false)
+  // 演示模式下按住 Shift 点击角标可切换成"模拟失败"
+  const [demoFail, setDemoFail] = useState(false)
+  const [tutorialOpen, setTutorialOpen] = useState(false)
+
+  // 首次登录自动弹一次新手教学
+  useEffect(() => {
+    if (!user) return
+    let seen = ''
+    try {
+      seen = window.localStorage.getItem(TUTORIAL_SEEN_KEY) || ''
+    } catch {
+      seen = ''
+    }
+    if (!seen) setTutorialOpen(true)
+  }, [user])
+
+  const closeTutorial = () => {
+    setTutorialOpen(false)
+    try {
+      window.localStorage.setItem(TUTORIAL_SEEN_KEY, '1')
+    } catch {
+      // 隐私模式下写不进去也不影响使用
+    }
+  }
 
   useEffect(() => {
     if (demo) return
@@ -73,6 +111,13 @@ export default function App() {
     }
   }, [demo])
 
+  // 登录后恢复提醒队列：刷新页面时重新校准定时器
+  useEffect(() => {
+    if (!user || demo) return
+    setReminderViewHandler(() => setActive('resumes'))
+    rescheduleReminders().catch(() => {})
+  }, [user, demo])
+
   const handleLogout = async () => {
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' })
@@ -87,6 +132,19 @@ export default function App() {
   const go = (key) => {
     setActive(key)
     setNavOpen(false)
+  }
+
+  // 演示模式角标：普通点击给提示，Shift 点击切换模拟失败
+  const handleBadgeClick = (event) => {
+    if (!event.shiftKey) {
+      showInfo('按住 Shift 点击「演示模式」角标，可切换模拟失败')
+      return
+    }
+    setDemoFail((prev) => {
+      const next = !prev
+      showInfo(next ? '已开启模拟失败：下次诊断会返回网络错误' : '已恢复演示模式：诊断使用预置结果')
+      return next
+    })
   }
 
   const current = navItems.find((item) => item.key === active)
@@ -125,14 +183,27 @@ export default function App() {
                     ResumeMate
                   </span>
                 </button>
-                {demo && (
-                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-700">
-                    演示模式
-                  </span>
-                )}
               </div>
-              <span className="text-xs text-stone-400">{user.nickname}</span>
+              <span className="flex items-center gap-2">
+                {demo && (
+                  <button
+                    type="button"
+                    onClick={handleBadgeClick}
+                    title="按住 Shift 点击可切换「模拟失败」"
+                    className={`rounded-full px-2.5 py-1 text-[10px] ring-1 transition-colors ${
+                      demoFail
+                        ? 'bg-red-100 text-red-600 ring-red-200'
+                        : 'bg-amber-100 text-amber-700 ring-amber-200'
+                    }`}
+                  >
+                    {demoFail ? '演示模式 · 模拟失败' : '演示模式'}
+                  </button>
+                )}
+                <span className="text-xs text-stone-400">{user.nickname}</span>
+              </span>
             </header>
+
+            <OfflineBanner />
 
             <main className="flex-1 overflow-y-auto">
               {active === 'home' ? (
@@ -141,6 +212,7 @@ export default function App() {
                   userId={user.id}
                   nickname={user.nickname}
                   onNavigate={go}
+                  onOpenTutorial={() => setTutorialOpen(true)}
                   demoExperiences={demoExperiences}
                   onDemoExperiencesChange={setDemoExperiences}
                 />
@@ -155,11 +227,18 @@ export default function App() {
                   ) : active === 'generate' ? (
                     <DiagnosePage
                       demo={demo}
+                      demoFail={demoFail}
                       demoExperiences={demoExperiences}
                       onDemoExperiencesChange={setDemoExperiences}
                     />
                   ) : active === 'profile' ? (
                     <ProfilePage demo={demo} nickname={user.nickname} />
+                  ) : active === 'settings' ? (
+                    <SettingsPage onNavigate={go} />
+                  ) : active === 'privacy' ? (
+                    <PrivacyPage onBack={() => go('settings')} />
+                  ) : active === 'resumes' ? (
+                    <ResumesPage demo={demo} onNavigate={go} />
                   ) : active === 'local' ? (
                     <LocalDataPage />
                   ) : active === 'admin' ? (
@@ -181,6 +260,10 @@ export default function App() {
           </div>
         )}
       </div>
+
+      {user && (
+        <TutorialModal open={tutorialOpen} onClose={closeTutorial} />
+      )}
 
       {user && (
         <div

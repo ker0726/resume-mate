@@ -168,6 +168,7 @@ const USER_PROFILE_COLUMNS = [
   ['real_name', "TEXT NOT NULL DEFAULT ''"],
   ['birthday', "TEXT NOT NULL DEFAULT ''"],
   ['phone', "TEXT NOT NULL DEFAULT ''"],
+  ['email', "TEXT NOT NULL DEFAULT ''"],
   ['gender', "TEXT NOT NULL DEFAULT ''"],
   ['identity', "TEXT NOT NULL DEFAULT ''"],
   ['student_no', "TEXT NOT NULL DEFAULT ''"],
@@ -182,6 +183,31 @@ for (const [name, definition] of USER_PROFILE_COLUMNS) {
   }
 }
 
+// 投递追踪：旧库通过 ALTER TABLE 增量补齐，默认「未投递」，历史行自动获得默认值
+const resumeColumns = db.prepare('PRAGMA table_info(resumes)').all().map((column) => column.name)
+const RESUME_DELIVERY_COLUMNS = [
+  ['delivery_status', "TEXT NOT NULL DEFAULT '未投递'"],
+  ['delivery_date', 'TEXT'],
+  ['feedback_notes', 'TEXT'],
+  ['follow_up_date', 'TEXT']
+]
+for (const [name, definition] of RESUME_DELIVERY_COLUMNS) {
+  if (!resumeColumns.includes(name)) {
+    db.exec(`ALTER TABLE resumes ADD COLUMN ${name} ${definition}`)
+  }
+}
+
+// 生成后的满意度与修改意见：不满意时用户提要求，下次生成按意见逐条改
+const RESUME_REVISION_COLUMNS = [
+  ['satisfaction', "TEXT NOT NULL DEFAULT ''"],
+  ['revision_notes', "TEXT NOT NULL DEFAULT ''"]
+]
+for (const [name, definition] of RESUME_REVISION_COLUMNS) {
+  if (!resumeColumns.includes(name)) {
+    db.exec(`ALTER TABLE resumes ADD COLUMN ${name} ${definition}`)
+  }
+}
+
 // 角色与账号状态：role=admin 可进入管理后台，status=disabled 禁止登录
 if (!userColumns.includes('role')) {
   db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
@@ -189,6 +215,20 @@ if (!userColumns.includes('role')) {
 if (!userColumns.includes('status')) {
   db.exec("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
 }
+
+// 投递跟进提醒队列：定时器在浏览器内存里，任务本身持久化在这里，刷新后重新校准
+db.exec(`
+  CREATE TABLE IF NOT EXISTS reminders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    resume_id INTEGER NOT NULL,
+    fire_at TEXT NOT NULL,
+    ten_min_fired INTEGER NOT NULL DEFAULT 0,
+    due_fired INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_reminders_user ON reminders(user_id, fire_at);
+`)
 
 // 网页内置简历模板，管理员可在后台增删改
 db.exec(`
@@ -204,26 +244,31 @@ db.exec(`
   );
 `)
 
-const baseCount = db.prepare('SELECT count(*) AS n FROM base_templates').get().n
-if (baseCount === 0) {
-  const insertBase = db.prepare(
-    `INSERT INTO base_templates (id, name, scene, accent, description, sections, sort_order, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+// 内置模板按 id 同步：老库升级时会补齐新增模板，并把内置模板的栏目/配色更新到最新
+const insertBase = db.prepare(
+  `INSERT INTO base_templates (id, name, scene, accent, description, sections, sort_order, created_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+   ON CONFLICT(id) DO UPDATE SET
+     name = excluded.name,
+     scene = excluded.scene,
+     accent = excluded.accent,
+     description = excluded.description,
+     sections = excluded.sections,
+     sort_order = excluded.sort_order`
+)
+const stamp = new Date().toISOString()
+BASE_TEMPLATES.forEach((tpl, index) => {
+  insertBase.run(
+    tpl.id,
+    tpl.name,
+    tpl.scene,
+    tpl.accent,
+    tpl.desc ?? tpl.description ?? '',
+    JSON.stringify(tpl.sections),
+    index,
+    stamp
   )
-  const stamp = new Date().toISOString()
-  BASE_TEMPLATES.forEach((tpl, index) => {
-    insertBase.run(
-      tpl.id,
-      tpl.name,
-      tpl.scene,
-      tpl.accent,
-      tpl.desc,
-      JSON.stringify(tpl.sections),
-      index,
-      stamp
-    )
-  })
-}
+})
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS user_photos (
@@ -243,6 +288,127 @@ db.exec(`
     created_at TEXT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+`)
+
+// 简历主题：同一目标（如「铸材基地招新」）的多次诊断归到同一个目录下
+db.exec(`
+  CREATE TABLE IF NOT EXISTS resume_topics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    scene_type TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_resume_topics_user ON resume_topics(user_id, updated_at DESC);
+`)
+
+const resumeOwnCols = db.prepare('PRAGMA table_info(resumes)').all().map((column) => column.name)
+// 追问回答只存在这份简历里，不改写经历原文
+if (!resumeOwnCols.includes('answers_json')) {
+  db.exec("ALTER TABLE resumes ADD COLUMN answers_json TEXT NOT NULL DEFAULT '[]'")
+}
+if (!resumeOwnCols.includes('topic_id')) {
+  db.exec('ALTER TABLE resumes ADD COLUMN topic_id INTEGER')
+}
+
+// 迁移旧数据：把同名的历史诊断记录归并到同一个主题下，不删除任何记录
+const orphanResumes = db.prepare('SELECT * FROM resumes WHERE topic_id IS NULL ORDER BY id ASC').all()
+for (const row of orphanResumes) {
+  const name = (row.target_name || '').trim() || '未命名简历'
+  let topic = db
+    .prepare('SELECT id FROM resume_topics WHERE user_id = ? AND name = ?')
+    .get(row.user_id, name)
+  if (!topic) {
+    const info = db
+      .prepare(
+        'INSERT INTO resume_topics (user_id, name, scene_type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run(row.user_id, name, row.scene_type, row.created_at, row.created_at)
+    topic = { id: info.lastInsertRowid }
+  }
+  db.prepare('UPDATE resumes SET topic_id = ? WHERE id = ?').run(topic.id, row.id)
+}
+
+// AI 模拟面试记录：挂在简历主题下，可回看每次问答与点评
+db.exec(`
+  CREATE TABLE IF NOT EXISTS mock_interviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    topic_id INTEGER NOT NULL,
+    resume_id INTEGER,
+    questions TEXT NOT NULL DEFAULT '[]',
+    answers TEXT NOT NULL DEFAULT '[]',
+    feedback TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL DEFAULT 'in_progress',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (topic_id) REFERENCES resume_topics(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_mock_user_topic ON mock_interviews(user_id, topic_id, id DESC);
+`)
+
+// 视频面试：记录模式和采集到的语速/停顿/表情等非语言指标
+const interviewColumns = db
+  .prepare('PRAGMA table_info(mock_interviews)')
+  .all()
+  .map((column) => column.name)
+if (!interviewColumns.includes('mode')) {
+  db.exec("ALTER TABLE mock_interviews ADD COLUMN mode TEXT NOT NULL DEFAULT 'text'")
+}
+if (!interviewColumns.includes('metrics_json')) {
+  db.exec("ALTER TABLE mock_interviews ADD COLUMN metrics_json TEXT NOT NULL DEFAULT ''")
+}
+
+// 导出的简历文件：生成后落盘留痕，用户可以随时打开，并标记是否满意
+db.exec(`
+  CREATE TABLE IF NOT EXISTS resume_exports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    resume_id INTEGER,
+    topic_id INTEGER,
+    template_id INTEGER,
+    template_name TEXT NOT NULL DEFAULT '',
+    file_name TEXT NOT NULL DEFAULT '',
+    file_path TEXT NOT NULL DEFAULT '',
+    ext TEXT NOT NULL DEFAULT 'docx',
+    satisfaction TEXT NOT NULL DEFAULT '',
+    revision_notes TEXT NOT NULL DEFAULT '',
+    content_json TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_exports_user_topic ON resume_exports(user_id, topic_id, id DESC);
+`)
+
+// 老库补列：导出记录需要记住用的是哪份模板，才能按意见重新生成
+const exportColumns = db
+  .prepare('PRAGMA table_info(resume_exports)')
+  .all()
+  .map((column) => column.name)
+if (!exportColumns.includes('template_id')) {
+  db.exec('ALTER TABLE resume_exports ADD COLUMN template_id INTEGER')
+}
+// 每份导出都存下当时的内容，按意见重做时以它为基线，避免栏目莫名被删空
+if (!exportColumns.includes('content_json')) {
+  db.exec("ALTER TABLE resume_exports ADD COLUMN content_json TEXT NOT NULL DEFAULT ''")
+}
+
+// 忘记密码：邮箱验证码只存 sha256 摘要，验证码有效期与试错次数都记在库里
+db.exec(`
+  CREATE TABLE IF NOT EXISTS password_resets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    email TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_password_resets_email ON password_resets(email, created_at);
 `)
 
 export default db
