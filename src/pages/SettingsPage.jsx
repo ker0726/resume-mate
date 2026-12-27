@@ -13,7 +13,13 @@ import {
   resumeFileName
 } from '../exportData.js'
 import { showError, showInfo, showSuccess } from '../components/Toast.js'
-import { clearAll } from '../db.js'
+import { clearAll, exportDatabaseFile, getDatabaseStats } from '../db.js'
+
+const DB_TABLES = [
+  { key: 'experiences', name: 'experiences', label: '经历' },
+  { key: 'resumes', name: 'resumes', label: '简历' },
+  { key: 'tags', name: 'tags', label: '标签' }
+]
 
 const FORMATS = [
   {
@@ -46,6 +52,14 @@ export default function SettingsPage({ onNavigate }) {
   const [clearOpen, setClearOpen] = useState(false)
   const [deleteInput, setDeleteInput] = useState('')
   const [clearing, setClearing] = useState(false)
+  const [dbStats, setDbStats] = useState(null)
+  const [exportingDb, setExportingDb] = useState(false)
+
+  useEffect(() => {
+    getDatabaseStats()
+      .then((stats) => setDbStats(stats))
+      .catch(() => setDbStats(null))
+  }, [])
 
   useEffect(() => {
     collectLocalData()
@@ -123,6 +137,20 @@ export default function SettingsPage({ onNavigate }) {
 
   const toggle = (key) => setMask((prev) => ({ ...prev, [key]: !prev[key] }))
 
+  // 导出真实 .db 文件：由 db.js 直接导出 SQLite 二进制，页面不碰 SQL
+  const handleExportDb = async () => {
+    if (exportingDb) return
+    setExportingDb(true)
+    try {
+      const result = await exportDatabaseFile()
+      showSuccess(`已导出 ${result.fileName}`)
+    } catch (err) {
+      showError(err.message || '导出失败，请刷新页面后重试')
+    } finally {
+      setExportingDb(false)
+    }
+  }
+
   // 清空：先自动下载完整备份，再清空本地数据（三重确认在界面上）
   const handleClearAll = async () => {
     if (deleteInput !== 'DELETE' || clearing) return
@@ -132,6 +160,9 @@ export default function SettingsPage({ onNavigate }) {
       const backup = buildBackupJson(fresh, DEFAULT_MASK)
       downloadText(backupFileName(), backup, 'application/json;charset=utf-8')
       await clearAll()
+      getDatabaseStats()
+        .then((stats) => setDbStats(stats))
+        .catch(() => setDbStats(null))
       showSuccess('已清空全部本地数据，备份已自动下载')
       setClearOpen(false)
       setDeleteInput('')
@@ -187,6 +218,49 @@ export default function SettingsPage({ onNavigate }) {
             )
           })}
         </ul>
+      </div>
+
+      <div className="mt-5 rounded-3xl border border-white/80 bg-white/85 p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-stone-700">数据库信息</h2>
+          <span className="text-[11px] text-stone-400">SQLite · resumemate.db</span>
+        </div>
+        <p className="mt-1 text-xs text-stone-500">
+          数据保存在本地 SQLite 数据库里，三张表如下。导出的 .db 是标准 SQLite 文件，可用 DB Browser for SQLite 打开核对。
+        </p>
+
+        <ul className="mt-3 grid grid-cols-3 gap-2">
+          {DB_TABLES.map((table) => (
+            <li
+              key={table.key}
+              className="rounded-2xl border border-primary/10 bg-white px-3 py-2 text-center"
+            >
+              <p className="font-mono text-[11px] text-stone-400">{table.name}</p>
+              <p className="mt-0.5 text-sm font-medium text-stone-700">
+                {dbStats?.failed ? '读取失败' : dbStats ? `${dbStats[table.key]} 行` : '读取中…'}
+              </p>
+              <p className="mt-0.5 text-[11px] text-stone-400">{table.label}</p>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] text-stone-400">
+            {dbStats?.failed
+              ? '数据库读取失败，请刷新页面后重试'
+              : dbStats
+                ? `文件大小约 ${(dbStats.sizeBytes / 1024).toFixed(1)} KB`
+                : '正在读取数据库…'}
+          </span>
+          <button
+            type="button"
+            onClick={handleExportDb}
+            disabled={exportingDb || !dbStats || dbStats.failed}
+            className="rounded-full border border-primary/20 px-4 py-1.5 text-xs text-primary transition-colors hover:bg-primary-light/40 disabled:cursor-not-allowed disabled:border-stone-200 disabled:text-stone-300"
+          >
+            {exportingDb ? '导出中…' : '导出 .db 文件'}
+          </button>
+        </div>
       </div>
 
       <div className="mt-5 rounded-3xl border border-white/80 bg-white/85 p-5 shadow-sm">
