@@ -17,6 +17,7 @@ const PROFILE_FIELDS = [
   'real_name',
   'birthday',
   'phone',
+  'email',
   'gender',
   'identity',
   'student_no',
@@ -28,6 +29,7 @@ const PROFILE_FIELDS = [
 const FIELD_LIMITS = {
   real_name: 20,
   phone: 11,
+  email: 60,
   gender: 10,
   identity: 20,
   student_no: 30,
@@ -110,6 +112,9 @@ router.put('/', requireAuth, (req, res) => {
 
   if (values.phone && !/^1\d{10}$/.test(values.phone)) {
     return res.status(400).json({ error: '请输入 11 位手机号' })
+  }
+  if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(values.email)) {
+    return res.status(400).json({ error: '请输入正确的邮箱地址' })
   }
   if (values.birthday && !/^\d{4}-\d{2}-\d{2}$/.test(values.birthday)) {
     return res.status(400).json({ error: '生日格式应为 YYYY-MM-DD' })

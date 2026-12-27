@@ -6,6 +6,7 @@ const EMPTY = {
   real_name: '',
   birthday: '',
   phone: '',
+  email: '',
   gender: '',
   identity: '',
   student_no: '',
@@ -17,6 +18,7 @@ const EMPTY = {
 const TEXT_FIELDS = [
   ['real_name', '姓名', '如：张小明', 20],
   ['phone', '电话号码', '11 位手机号', 11],
+  ['email', '邮箱', '如：name@example.com', 60],
   ['student_no', '学号', '如：2023010101', 30],
   ['class_name', '班级', '如：计算机 2301 班', 40],
   ['major', '专业', '如：计算机科学与技术', 40],
@@ -71,6 +73,10 @@ export default function ProfilePage({ demo, nickname }) {
     }
     if (profile.phone && !/^1\d{10}$/.test(profile.phone.trim())) {
       setError('请输入 11 位手机号')
+      return
+    }
+    if (profile.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(profile.email.trim())) {
+      setError('请输入正确的邮箱地址')
       return
     }
 
@@ -146,7 +152,7 @@ export default function ProfilePage({ demo, nickname }) {
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-stone-800">我的</h1>
+      <h1 className="font-serif text-[22px] font-medium tracking-[0.02em] text-stone-800">我的</h1>
       <p className="mt-1 text-sm text-slate-500">
         完善个人信息与证件照，生成简历时会自动带入，不用每次重复填写。
       </p>
@@ -166,7 +172,7 @@ export default function ProfilePage({ demo, nickname }) {
             className="mt-0.5 h-4 w-4 accent-[#C9432E]"
           />
           <span className="text-xs leading-relaxed text-stone-600">
-            我已阅读并同意隐私说明：姓名、生日、电话、性别、身份、学号、班级、专业、学院与证件照仅用于为你生成简历，不会用于其他用途；你可以随时修改或删除。
+            我已阅读并同意隐私说明：姓名、生日、电话、邮箱、性别、身份、学号、班级、专业、学院与证件照仅用于为你生成简历，不会用于其他用途；你可以随时修改或删除。
           </span>
         </label>
 
