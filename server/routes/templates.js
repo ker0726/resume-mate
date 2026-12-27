@@ -5,6 +5,7 @@ import path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import db from '../db.js'
 import { requireAuth } from '../auth.js'
+import { isAllowedFile, decodeFilename, SUPPORTED_HINT } from '../fileTypes.js'
 
 const router = Router()
 
@@ -13,13 +14,7 @@ fs.mkdirSync(uploadDir, { recursive: true })
 
 const now = () => new Date().toISOString()
 
-const ALLOWED = new Set([
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-])
+const MAX_TEMPLATES = 20
 
 const upload = multer({
   storage: multer.diskStorage({
@@ -29,9 +24,9 @@ const upload = multer({
       cb(null, `tpl-${Date.now()}-${randomBytes(4).toString('hex')}${ext}`)
     }
   }),
-  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 100 * 1024 * 1024, files: 1 },
   fileFilter: (req, file, cb) => {
-    if (!ALLOWED.has(file.mimetype)) return cb(new Error('UNSUPPORTED_TEMPLATE'))
+    if (!isAllowedFile(file)) return cb(new Error('UNSUPPORTED_TEMPLATE'))
     cb(null, true)
   }
 }).single('file')
@@ -40,10 +35,10 @@ const runUpload = (req, res, next) => {
   upload(req, res, (err) => {
     if (!err) return next()
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ error: '模板文件不能超过 10MB' })
+      return res.status(400).json({ error: '模板文件过大（超过 100MB），请压缩后再上传' })
     }
     if (err.message === 'UNSUPPORTED_TEMPLATE') {
-      return res.status(400).json({ error: '模板仅支持 PDF / JPG / PNG / DOC / DOCX' })
+      return res.status(400).json({ error: `${SUPPORTED_HINT}；可执行文件不支持上传` })
     }
     return res.status(400).json({ error: '模板上传失败，请重试' })
   })
@@ -86,14 +81,14 @@ router.post('/', requireAuth, runUpload, (req, res) => {
   const count = db
     .prepare('SELECT count(*) AS n FROM resume_templates WHERE user_id = ?')
     .get(req.userId).n
-  if (count >= 5) {
+  if (count >= MAX_TEMPLATES) {
     fs.unlink(req.file.path, () => {})
-    return res.status(400).json({ error: '最多保存 5 份简历模板，请先删除旧模板' })
+    return res.status(400).json({ error: `最多保存 ${MAX_TEMPLATES} 份简历模板，请先删除旧模板` })
   }
 
   db.prepare(
     'INSERT INTO resume_templates (user_id, url, name, created_at) VALUES (?, ?, ?, ?)'
-  ).run(req.userId, `uploads/${req.file.filename}`, req.file.originalname, now())
+  ).run(req.userId, `uploads/${req.file.filename}`, decodeFilename(req.file.originalname), now())
 
   res.status(201).json({ templates: list(req.userId) })
 })

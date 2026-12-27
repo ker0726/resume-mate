@@ -1,6 +1,8 @@
+// 星形图形：金黄色渐变 + 白色高光 + 星芒，柔和的质感沿用原稿的渐变与描边方式
+// 组件名与参数保持不变，避免影响调用处的交互与布局
+
 export function TomatoIcon({ size = 48, muted = false, className = '' }) {
-  const body = muted ? '#F7E7E0' : '#E4573D'
-  const leaf = muted ? '#CFE3D3' : '#7FA96E'
+  const body = muted ? '#F8E7C0' : '#F5B942'
   return (
     <svg
       width={size}
@@ -9,41 +11,52 @@ export function TomatoIcon({ size = 48, muted = false, className = '' }) {
       className={className}
       aria-hidden="true"
     >
-      <ellipse cx="32" cy="38" rx="21" ry="18" fill={body} />
-      <ellipse cx="24" cy="33" rx="6" ry="4" fill="#FFFFFF" opacity="0.22" />
       <path
-        d="M32 20l4 8 9-2-5 7 7 6-9-1-3 8-3-8-9 1 7-6-5-7 9 2z"
-        fill={leaf}
+        d="M32 11L37 26.1L52.9 26.2L40.1 35.6L44.9 50.8L32 41.5L19.1 50.8L23.9 35.6L11.1 26.2L27 26.1Z"
+        fill={body}
+        stroke={body}
+        strokeWidth="5"
+        strokeLinejoin="round"
       />
+      {!muted && (
+        <>
+          <ellipse cx="24" cy="29.5" rx="5.6" ry="3.2" fill="#FFFFFF" opacity="0.45" />
+          <ellipse cx="39" cy="44" rx="5" ry="2.8" fill="#B97708" opacity="0.12" />
+        </>
+      )}
     </svg>
   )
 }
 
+// 中心星周边的细碎星芒，位置沿用原来的刻度环，改成金黄柔光
 const TICKS = Array.from({ length: 12 }).map((_, index) => {
   const angle = ((index * 30 - 90) * Math.PI) / 180
   return {
-    x1: 120 + 82 * Math.cos(angle),
-    y1: 128 + 82 * Math.sin(angle),
-    x2: 120 + 92 * Math.cos(angle),
-    y2: 128 + 92 * Math.sin(angle)
+    x1: 120 + 98 * Math.cos(angle),
+    y1: 128 + 98 * Math.sin(angle),
+    x2: 120 + 108 * Math.cos(angle),
+    y2: 128 + 108 * Math.sin(angle)
   }
 })
+
+// 四角星芒，用于星旁的小闪光
+const GLINT = 'M0 -7L1.9 -1.9L7 0L1.9 1.9L0 7L-1.9 1.9L-7 0L-1.9 -1.9Z'
+const GLINTS = [
+  { x: 46, y: 58, scale: 1.15, opacity: 0.95 },
+  { x: 196, y: 120, scale: 0.85, opacity: 0.85 },
+  { x: 160, y: 44, scale: 0.6, opacity: 0.7 }
+]
 
 export function TomatoPlus({ className = '' }) {
   return (
     <svg viewBox="0 0 240 240" className={className} aria-hidden="true">
       <defs>
-        <radialGradient id="tomatoBody" cx="38%" cy="30%" r="75%">
-          <stop offset="0%" stopColor="#F4785C" />
-          <stop offset="55%" stopColor="#E4573D" />
-          <stop offset="100%" stopColor="#C9432E" />
+        <radialGradient id="starBody" cx="36%" cy="26%" r="80%">
+          <stop offset="0%" stopColor="#FFE9A6" />
+          <stop offset="45%" stopColor="#F9C63F" />
+          <stop offset="100%" stopColor="#E09A12" />
         </radialGradient>
       </defs>
-
-      <ellipse cx="120" cy="130" rx="94" ry="88" fill="url(#tomatoBody)" />
-      <ellipse cx="78" cy="106" rx="26" ry="16" fill="#FFFFFF" opacity="0.14" />
-      <ellipse cx="168" cy="168" rx="30" ry="16" fill="#A63625" opacity="0.12" />
-      <ellipse cx="92" cy="182" rx="20" ry="10" fill="#A63625" opacity="0.08" />
 
       {TICKS.map((tick, index) => (
         <line
@@ -52,24 +65,38 @@ export function TomatoPlus({ className = '' }) {
           y1={tick.y1}
           x2={tick.x2}
           y2={tick.y2}
-          stroke="#FFFFFF"
-          strokeOpacity="0.7"
+          stroke="#E0A21D"
+          strokeOpacity="0.3"
           strokeWidth="5"
           strokeLinecap="round"
         />
       ))}
 
-      <g fill="#7FA96E">
-        <polygon
-          points="120,14 134,56 178,42 148,78 192,92 146,100 158,146 122,118 100,158 92,112 46,120 84,88 40,68 92,68"
-          opacity="0.96"
-        />
+      <path
+        d="M120 36L142.3 97.3L207.5 99.6L156.1 139.7L174.1 202.4L120 166L65.9 202.4L83.9 139.7L32.5 99.6L97.7 97.3Z"
+        fill="url(#starBody)"
+        stroke="url(#starBody)"
+        strokeWidth="14"
+        strokeLinejoin="round"
+      />
+
+      <ellipse cx="86" cy="112" rx="22" ry="12" fill="#FFFFFF" opacity="0.38" />
+      <ellipse cx="140" cy="158" rx="16" ry="10" fill="#B97708" opacity="0.12" />
+
+      <g className="star-twinkle" fill="#FFFDF2">
+        {GLINTS.map((glint, index) => (
+          <path
+            key={index}
+            d={GLINT}
+            opacity={glint.opacity}
+            transform={`translate(${glint.x} ${glint.y}) scale(${glint.scale})`}
+          />
+        ))}
       </g>
-      <circle cx="120" cy="92" r="14" fill="#C9432E" opacity="0.9" />
 
       <g fill="#FFFFFF">
-        <rect x="103" y="112" width="34" height="62" rx="12" />
-        <rect x="89" y="126" width="62" height="34" rx="12" />
+        <rect x="103" y="101" width="34" height="62" rx="12" />
+        <rect x="89" y="115" width="62" height="34" rx="12" />
       </g>
     </svg>
   )

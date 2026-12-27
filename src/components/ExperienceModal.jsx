@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { apiFetch } from '../api.js'
 import { categoryLabel, formatDateTime } from '../constants.js'
 import { TomatoIcon } from './TomatoArt.jsx'
+import EmptyState from './EmptyState.jsx'
+import { showError, showInfo, showSuccess } from './Toast.js'
 import ProofPreview, { isImageProof, proofSrc } from './ProofPreview.jsx'
 
 const REVISION_FIELDS = [
@@ -12,11 +14,22 @@ const REVISION_FIELDS = [
   ['当时的感受', 'feelings']
 ]
 
-export default function ExperienceModal({ experience, demo, onClose, onEdit, onDelete }) {
+export default function ExperienceModal({
+  experience,
+  demo,
+  onClose,
+  onEdit,
+  onDelete,
+  onRetagged
+}) {
   const [revisions, setRevisions] = useState([])
   const [openRevisionId, setOpenRevisionId] = useState(null)
   const [previewProof, setPreviewProof] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [retagging, setRetagging] = useState(false)
+  const [retagError, setRetagError] = useState('')
 
   useEffect(() => {
     if (!experience) return undefined
@@ -46,6 +59,45 @@ export default function ExperienceModal({ experience, demo, onClose, onEdit, onD
       cancelled = true
     }
   }, [experience, demo])
+
+  const handleDelete = async () => {
+    if (deleting) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      const ok = await onDelete(experience)
+      if (ok === false) {
+        setDeleteError('删除失败，请稍后重试')
+        showError('删除失败，请稍后重试')
+      }
+    } catch (err) {
+      setDeleteError(err.message || '删除失败，请稍后重试')
+      showError(err.message || '删除失败，请稍后重试')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  // 保存时 AI 打标签失败，可以在这里手动重试
+  const handleRetag = async () => {
+    if (retagging) return
+    if (demo) {
+      showInfo('演示模式下不会调用 AI 打标签')
+      return
+    }
+    setRetagging(true)
+    setRetagError('')
+    try {
+      const data = await apiFetch(`/api/experiences/${experience.id}/retag`, { method: 'POST' })
+      showSuccess('标签已更新')
+      onRetagged?.(data.experience)
+    } catch (err) {
+      setRetagError(err.message || '标签生成失败，请稍后重试')
+      showError(err.message || '标签生成失败，请稍后重试')
+    } finally {
+      setRetagging(false)
+    }
+  }
 
   if (!experience) return null
 
@@ -143,6 +195,19 @@ export default function ExperienceModal({ experience, demo, onClose, onEdit, onD
               证明材料（{proofs.length}）
             </span>
             <span className="flex items-center gap-2">
+              {onRetagged && (
+                <button
+                  type="button"
+                  onClick={handleRetag}
+                  disabled={retagging}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 px-3 py-1 text-xs text-stone-500 transition-colors hover:bg-white disabled:opacity-60"
+                >
+                  {retagging && (
+                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+                  )}
+                  {retagging ? '生成中…' : 'AI 打标签'}
+                </button>
+              )}
               {onEdit && (
                 <button
                   type="button"
@@ -164,32 +229,50 @@ export default function ExperienceModal({ experience, demo, onClose, onEdit, onD
             </span>
           </div>
 
+          {retagError && (
+            <p className="mt-2 text-[11px] text-red-500">{retagError}</p>
+          )}
+
           {confirmDelete && (
             <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2">
-              <span className="text-[11px] text-red-600">删除后无法恢复，确定删除这条经历吗？</span>
+              <span className="text-[11px] text-red-600">
+                {deleteError || '删除后无法恢复，确定删除这条经历吗？'}
+              </span>
               <span className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setConfirmDelete(false)}
-                  className="rounded-full bg-white px-2.5 py-1 text-[11px] text-stone-500"
+                  onClick={() => {
+                    setConfirmDelete(false)
+                    setDeleteError('')
+                  }}
+                  disabled={deleting}
+                  className="rounded-full bg-white px-2.5 py-1 text-[11px] text-stone-500 disabled:opacity-60"
                 >
                   取消
                 </button>
                 <button
                   type="button"
-                  onClick={() => onDelete(experience)}
-                  className="rounded-full bg-red-500 px-2.5 py-1 text-[11px] text-white hover:bg-red-600"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-red-500 px-2.5 py-1 text-[11px] text-white hover:bg-red-600 disabled:opacity-60"
                 >
-                  确认删除
+                  {deleting && (
+                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                  )}
+                  {deleting ? '删除中…' : deleteError ? '重试删除' : '确认删除'}
                 </button>
               </span>
             </div>
           )}
 
           {proofs.length === 0 ? (
-            <p className="mt-2 rounded-xl bg-white/70 px-3 py-2 text-xs text-stone-500">
-              证明材料待补传
-            </p>
+            <div className="mt-2">
+              <EmptyState
+                size="sm"
+                title="暂无证明材料"
+                desc="可上传奖状、证书截图，AI 会自动识别文字"
+              />
+            </div>
           ) : (
             <div className="mt-2 grid grid-cols-3 gap-2">
               {proofs.map((proof, index) => {

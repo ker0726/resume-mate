@@ -12,7 +12,7 @@ export default function LocalDataPage() {
 
   return (
     <div>
-      <h1 className="text-xl font-semibold text-stone-800">本地数据（Demo）</h1>
+      <h1 className="font-serif text-[22px] font-medium tracking-[0.02em] text-stone-800">本地数据（Demo）</h1>
       <p className="mt-1 text-sm text-stone-500">
         这一块用浏览器本地存储保存数据，刷新不丢；与登录后的后端经历库相互独立。
       </p>

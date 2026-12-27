@@ -1,5 +1,9 @@
-import { useRef, useState } from 'react'
+﻿import { useRef, useState } from 'react'
 import ProofPreview, { isImageProof, proofSrc } from './ProofPreview.jsx'
+import EmptyState from './EmptyState.jsx'
+
+const ACCEPT =
+  '.jpg,.jpeg,.png,.gif,.webp,.bmp,.tif,.tiff,.svg,.heic,.pdf,.doc,.docx,.wps,.rtf,.txt,.md,.ofd,.xls,.xlsx,.csv,.et,.ppt,.pptx,.dps,.zip,.rar,.7z,.tar,.gz,.mp3,.wav,.m4a,.mp4,.mov'
 
 function FileCard({ item, onOpen, onRemove }) {
   const src = proofSrc(item)
@@ -45,49 +49,78 @@ export default function ProofUploader({
   items,
   onAdd,
   onRemove,
-  max = 6,
   addLabel = '添加证明材料',
   hint = ''
 }) {
   const inputRef = useRef(null)
   const [preview, setPreview] = useState(null)
+  const [dragging, setDragging] = useState(false)
+
+  const handleFiles = (files) => {
+    const list = Array.from(files || [])
+    if (list.length > 0) onAdd(list)
+  }
 
   const handleChange = (event) => {
-    const files = Array.from(event.target.files || [])
-    if (files.length > 0) onAdd(files)
+    handleFiles(event.target.files)
     event.target.value = ''
   }
 
+  const handleDrop = (event) => {
+    event.preventDefault()
+    setDragging(false)
+    handleFiles(event.dataTransfer?.files)
+  }
+
   return (
-    <div>
-      <div className="grid grid-cols-3 gap-2">
+    <div
+      onDragOver={(event) => {
+        event.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={handleDrop}
+    >
+      <div
+        className={`grid grid-cols-3 gap-2 rounded-2xl transition-colors ${
+          dragging ? 'bg-primary-light/40 ring-2 ring-primary/30' : ''
+        }`}
+      >
         {items.map((item) => (
           <FileCard key={item.key} item={item} onOpen={setPreview} onRemove={onRemove} />
         ))}
-        {items.length < max && (
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="flex h-full min-h-[104px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-primary/30 bg-white/60 text-primary transition-colors hover:border-primary/50 hover:bg-white"
-          >
-            <span className="text-lg leading-none">＋</span>
-            <span className="text-[11px]">{addLabel}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className="flex h-full min-h-[104px] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-primary/30 bg-white/60 text-primary transition-colors hover:border-primary/50 hover:bg-white"
+        >
+          <span className="text-lg leading-none">＋</span>
+          <span className="text-[11px]">{dragging ? '松手即可上传' : addLabel}</span>
+        </button>
       </div>
 
       <input
         ref={inputRef}
         type="file"
         multiple
-        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+        accept={ACCEPT}
         onChange={handleChange}
         className="hidden"
       />
 
-      <p className="mt-1.5 text-[11px] text-stone-400">
-        {hint || `最多 ${max} 份，单份不超过 5MB；点击右上角 × 可以移除或更换。`}
-      </p>
+      {items.length === 0 ? (
+        <div className="mt-2">
+          <EmptyState
+            size="sm"
+            title="暂无证明材料"
+            desc={hint || '可以把文件从微信或文件夹直接拖进来，AI 会自动识别图中的文字'}
+          />
+        </div>
+      ) : (
+        <p className="mt-1.5 text-[11px] text-stone-400">
+          {hint || '支持图片、PDF、Word、Excel、PPT、压缩包等，个数不限；点击右上角 × 可以移除。'}
+        </p>
+      )}
 
       <ProofPreview proof={preview} onClose={() => setPreview(null)} />
     </div>

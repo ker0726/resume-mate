@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto'
 import db from '../db.js'
 import { requireAuth } from '../auth.js'
 import { tagExperience } from '../ai.js'
+import { isAllowedFile, decodeFilename, SUPPORTED_HINT } from '../fileTypes.js'
 
 const router = Router()
 
@@ -22,17 +23,11 @@ const CATEGORIES = [
   'project',
   'other'
 ]
-const MAX_PROOFS = 6
+// 不限制证明材料个数，仅保留一个足够大的技术上限
+const MAX_FILES = 50
+const MAX_FILE_SIZE = 200 * 1024 * 1024
 const MAX_TITLE = 60
 const MAX_TEXT = 1000
-
-const ALLOWED_MIME = new Set([
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-])
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadDir),
@@ -44,9 +39,9 @@ const storage = multer.diskStorage({
 
 const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024, files: MAX_PROOFS },
+  limits: { fileSize: MAX_FILE_SIZE, files: MAX_FILES },
   fileFilter: (req, file, cb) => {
-    if (!ALLOWED_MIME.has(file.mimetype)) {
+    if (!isAllowedFile(file)) {
       return cb(new Error('UNSUPPORTED_FILE_TYPE'))
     }
     cb(null, true)
@@ -54,16 +49,16 @@ const upload = multer({
 })
 
 const uploadProofs = (req, res, next) => {
-  upload.array('files', MAX_PROOFS)(req, res, (err) => {
+  upload.array('files', MAX_FILES)(req, res, (err) => {
     if (!err) return next()
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ error: '单份证明材料不能超过 5MB' })
+      return res.status(400).json({ error: '单个文件过大（超过 200MB），请压缩后再上传' })
     }
     if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') {
-      return res.status(400).json({ error: `最多上传 ${MAX_PROOFS} 份证明材料` })
+      return res.status(400).json({ error: `一次最多上传 ${MAX_FILES} 个文件` })
     }
     if (err.message === 'UNSUPPORTED_FILE_TYPE') {
-      return res.status(400).json({ error: '证明材料仅支持 PDF / JPG / PNG / DOC / DOCX' })
+      return res.status(400).json({ error: `${SUPPORTED_HINT}；可执行文件不支持上传` })
     }
     return res.status(400).json({ error: '证明材料上传失败，请重试' })
   })
@@ -177,7 +172,7 @@ router.post('/', requireAuth, uploadProofs, async (req, res) => {
   const feelings = (req.body.feelings || '').trim()
   const proofs = (req.files || []).map((file) => ({
     url: `uploads/${file.filename}`,
-    name: file.originalname
+    name: decodeFilename(file.originalname)
   }))
   const timestamp = now()
 
@@ -268,6 +263,26 @@ router.patch('/:id', requireAuth, (req, res) => {
   return res.json({ experience: toExperience(row) })
 })
 
+// 手动重新生成标签：保存时 AI 打标签失败后可在这里重试
+router.post('/:id/retag', requireAuth, async (req, res) => {
+  const row = db
+    .prepare('SELECT id FROM experiences WHERE id = ? AND user_id = ?')
+    .get(req.params.id, req.userId)
+  if (!row) return res.status(404).json({ error: '经历不存在' })
+
+  try {
+    const current = db.prepare(SELECT_STMT).get(row.id)
+    const applied = await applyTags(toExperience(current))
+    if (applied.fallback) {
+      return res.status(502).json({ error: '标签生成失败，请稍后再试' })
+    }
+    return res.json({ experience: toExperience(applied.row) })
+  } catch (e) {
+    console.error('[experiences] retag failed:', e.message)
+    return res.status(502).json({ error: '标签生成失败，请稍后再试' })
+  }
+})
+
 router.delete('/:id', requireAuth, (req, res) => {
   const row = db
     .prepare('SELECT id, file_url, proofs FROM experiences WHERE id = ? AND user_id = ?')
@@ -286,9 +301,7 @@ router.delete('/:id', requireAuth, (req, res) => {
   res.json({ ok: true })
 })
 
-const MAX_REVISIONS = 5
-
-// 保存修改前的版本，最多保留最近 5 份
+// 保存修改前的版本，不限制次数，方便随时回看自己补过什么
 const saveRevision = (row) => {
   db.prepare(
     `INSERT INTO experience_revisions
@@ -308,17 +321,6 @@ const saveRevision = (row) => {
     row.proofs || '[]',
     row.updated_at
   )
-
-  db.prepare(
-    `DELETE FROM experience_revisions
-      WHERE experience_id = ?
-        AND id NOT IN (
-          SELECT id FROM experience_revisions
-           WHERE experience_id = ?
-           ORDER BY id DESC
-           LIMIT ?
-        )`
-  ).run(row.id, row.id, MAX_REVISIONS)
 }
 
 router.put('/:id', requireAuth, uploadProofs, (req, res) => {
@@ -347,14 +349,11 @@ router.put('/:id', requireAuth, uploadProofs, (req, res) => {
   const keptProofs = parseProofs(req.body.proofs ?? old.proofs)
   const addedProofs = (req.files || []).map((file) => ({
     url: `uploads/${file.filename}`,
-    name: file.originalname
+    name: decodeFilename(file.originalname)
   }))
   const proofs = [...keptProofs, ...addedProofs]
   if (proofs.length === 0) {
     return fail(400, '请至少保留一份证明材料，之后写简历时可以直接取用')
-  }
-  if (proofs.length > MAX_PROOFS) {
-    return fail(400, `最多保留 ${MAX_PROOFS} 份证明材料`)
   }
 
   const next = {
@@ -379,7 +378,6 @@ router.put('/:id', requireAuth, uploadProofs, (req, res) => {
     }
     if (!Array.isArray(raw)) return fail(400, '标签格式不正确')
     tags = [...new Set(raw.map((tag) => String(tag).trim()).filter(Boolean))]
-    if (tags.length > 8) return fail(400, '最多保留 8 个标签')
     if (tags.some((tag) => tag.length > 20)) return fail(400, '单个标签最长 20 个字符')
   }
 
@@ -426,10 +424,9 @@ router.get('/:id/revisions', requireAuth, (req, res) => {
       `SELECT title, category, situation, action, result, metrics, feelings, file_url, proofs, saved_at
          FROM experience_revisions
         WHERE experience_id = ?
-        ORDER BY id DESC
-        LIMIT ?`
+        ORDER BY id DESC`
     )
-    .all(req.params.id, MAX_REVISIONS)
+    .all(req.params.id)
 
   res.json({
     revisions: rows.map((row) => ({

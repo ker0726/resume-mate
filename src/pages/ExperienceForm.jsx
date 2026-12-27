@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react'
 import { apiFetch } from '../api.js'
+import { ERR } from '../errors.js'
 import { CATEGORIES, TAG_POOL } from '../constants.js'
 import ProofUploader from '../components/ProofUploader.jsx'
+import { showError, showSuccess } from '../components/Toast.js'
 
-const MAX_TITLE = 60
-const MAX_TEXT = 1000
-const MAX_FILE_MB = 5
-const MAX_PROOFS = 6
+const MAX_TITLE = 50
+const MAX_TEXT = 500
+const MAX_METRICS = 100
+const MAX_FEELINGS = 1000
 
 const inputClass =
   'w-full rounded-xl border border-primary/15 bg-white/90 px-3 py-2 text-sm outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15'
@@ -57,16 +59,41 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
   const [proofs, setProofs] = useState(() => initialProofs(experience))
   const [newProofs, setNewProofs] = useState([])
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [recordedAt] = useState(() => new Date())
+  const [ocr, setOcr] = useState({ loading: false, message: '', tone: 'stone' })
   const abortRef = useRef(null)
+  const lastImageRef = useRef(null)
+  const titleRef = useRef(null)
+  const categoryRef = useRef(null)
 
   const allProofs = [...proofs, ...newProofs]
   const hasProof = allProofs.length > 0
 
+  // 超长时实时提示并禁用提交
+  const overLimitFields = []
+  if (form.title.length > MAX_TITLE) overLimitFields.push('title')
+  if (form.situation.length > MAX_TEXT) overLimitFields.push('situation')
+  if (form.action.length > MAX_TEXT) overLimitFields.push('action')
+  if (form.result.length > MAX_TEXT) overLimitFields.push('result')
+  if (form.metrics.length > MAX_METRICS) overLimitFields.push('metrics')
+  if (form.feelings.length > MAX_FEELINGS) overLimitFields.push('feelings')
+  const isOverLimit = overLimitFields.length > 0
+
+  const clearFieldError = (key) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }
+
   const updateField = (key) => (event) => {
     setForm((prev) => ({ ...prev, [key]: event.target.value }))
     if (error) setError('')
+    clearFieldError(key)
   }
 
   const toggleTag = (tag) => {
@@ -76,23 +103,58 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
     if (error) setError('')
   }
 
+  // 调用后端 OCR 代理识别截图文字，只填充还空着的字段，避免覆盖用户已写内容
+  const runOcr = async (file) => {
+    lastImageRef.current = file
+    if (demo) {
+      setOcr({ loading: false, message: '演示模式下不调用识别接口，可直接手动填写', tone: 'amber' })
+      return
+    }
+    setOcr({ loading: true, message: '识别中，请稍候…', tone: 'stone' })
+    const body = new FormData()
+    body.append('image', file)
+    try {
+      const data = await apiFetch('/api/ocr', { method: 'POST', body })
+      const { title, result, metrics } = data.ocr || {}
+      setForm((prev) => ({
+        ...prev,
+        title: prev.title.trim() ? prev.title : title || '',
+        result: prev.result.trim() ? prev.result : result || '',
+        metrics: prev.metrics.trim() ? prev.metrics : metrics || ''
+      }))
+      setOcr({ loading: false, message: '已识别图中文字，请检查后保存', tone: 'emerald' })
+    } catch (err) {
+      // 识别失败：Toast + 页内状态条都提示，表单内容原样保留
+      showError(err.code === ERR.TIMEOUT ? ERR.TIMEOUT : err.message)
+      setOcr({
+        loading: false,
+        message:
+          err.code === ERR.TIMEOUT
+            ? '图片识别超时，请重试，也可以手动输入'
+            : '图片识别失败，请检查图片清晰度或网络，也可以手动输入',
+        tone: 'red'
+      })
+    }
+  }
+
   const handleAddProofs = (files) => {
     setError('')
     const accepted = []
     for (const file of files) {
-      if (file.size > MAX_FILE_MB * 1024 * 1024) {
-        setError(`「${file.name}」超过 ${MAX_FILE_MB}MB，已跳过`)
-        continue
-      }
       accepted.push({
-        key: `new-${Date.now()}-${file.name}`,
+        key: `new-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         name: file.name,
         file,
         previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : ''
       })
     }
     if (accepted.length === 0) return
-    setNewProofs((prev) => [...prev, ...accepted].slice(0, MAX_PROOFS))
+    clearFieldError('proofs')
+    setNewProofs((prev) => [...prev, ...accepted])
+
+    // 只对第一张图片做一次识别，避免一次传多张时重复消耗额度
+    const firstImage = accepted.find((item) => item.file?.type?.startsWith('image/'))
+    if (firstImage) runOcr(firstImage.file)
   }
 
   const removeProof = (key) => {
@@ -105,15 +167,13 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
     if (error) setError('')
   }
 
-  const validate = () => {
-    if (!form.title.trim()) return '请填写经历名称'
-    if (form.title.trim().length > MAX_TITLE) return `经历名称最长 ${MAX_TITLE} 个字符`
-    if (!form.category) return '请选择经历分类'
-    if (!hasProof) return '请上传证明材料，之后写简历时可以直接取用'
-    for (const key of ['situation', 'action', 'result', 'metrics', 'feelings']) {
-      if (form[key].length > MAX_TEXT) return `单项内容最长 ${MAX_TEXT} 个字符，请精简后再保存`
-    }
-    return ''
+  const collectFieldErrors = () => {
+    const errors = {}
+    if (!form.title.trim()) errors.title = '请填写经历名称'
+    else if (form.title.length > MAX_TITLE) errors.title = `经历名称最长 ${MAX_TITLE} 个字符`
+    if (!form.category) errors.category = '请选择经历分类'
+    if (!hasProof) errors.proofs = '请上传证明材料，之后写简历时可以直接取用'
+    return errors
   }
 
   const handleCancel = () => {
@@ -124,15 +184,7 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
     onCancel()
   }
 
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    if (saving) return
-    const message = validate()
-    if (message) {
-      setError(message)
-      return
-    }
-
+  const doSave = async () => {
     const title = form.title.trim()
     const payloadData = {
       title,
@@ -169,7 +221,7 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
           proofs: proofList,
           file_url: null,
           updated_at: timestamp,
-          revisions: [snapshot, ...(experience.revisions || [])].slice(0, 5)
+          revisions: [snapshot, ...(experience.revisions || [])]
         })
         return
       }
@@ -211,12 +263,15 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
           signal: controller.signal
         }
       )
+      showSuccess(isEdit ? '补充内容已保存' : '经历已保存')
       onSaved(data.experience)
     } catch (err) {
       if (err.name === 'AbortError') {
         setError(isEdit ? '已取消本次补充，内容保持原样' : '已取消保存，本次经历未保存')
       } else {
+        // 失败时表单内容原样保留，错误条上提供重试
         setError(err.message || '保存失败，请稍后重试')
+        showError(err.message || '保存失败，请稍后重试')
       }
     } finally {
       setSaving(false)
@@ -224,8 +279,24 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
     }
   }
 
-  const counter = (value) => {
-    const over = value.length > MAX_TEXT
+  const handleSubmit = (event) => {
+    event.preventDefault()
+    if (saving || isOverLimit) return
+
+    const errors = collectFieldErrors()
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      // 焦点跳到第一个出错的字段
+      if (errors.title) titleRef.current?.focus()
+      else if (errors.category) categoryRef.current?.focus()
+      return
+    }
+    setFieldErrors({})
+    doSave()
+  }
+
+  const counter = (value, max = MAX_TEXT) => {
+    const over = value.length > max
     return (
       <div className={`mt-1 text-right text-[11px] ${over ? 'text-red-500' : 'text-slate-400'}`}>
         {value.length}/{MAX_TEXT}
@@ -266,16 +337,21 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
       <div className="mt-4 grid grid-cols-3 gap-5">
         <div className="col-span-2">
           <label className="mb-1.5 block text-xs font-medium text-slate-600" htmlFor="title">
-            小番茄名称 <span className="text-red-500">*</span>
+            星星名称 <span className="text-red-500">*</span>
           </label>
           <input
             id="title"
+            ref={titleRef}
             type="text"
             value={form.title}
             onChange={updateField('title')}
             placeholder="如：商业精英挑战赛国家一等奖"
-            className={inputClass}
+            aria-invalid={Boolean(fieldErrors.title)}
+            className={`${inputClass} ${fieldErrors.title ? 'border-red-300 ring-2 ring-red-100' : ''}`}
           />
+          {fieldErrors.title && (
+            <p className="mt-1 text-[11px] text-red-500">{fieldErrors.title}</p>
+          )}
           <div
             className={`mt-1 text-right text-[11px] ${
               form.title.length > MAX_TITLE ? 'text-red-500' : 'text-slate-400'
@@ -292,9 +368,13 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
           </label>
           <select
             id="category"
+            ref={categoryRef}
             value={form.category}
             onChange={updateField('category')}
-            className={`${inputClass} ${form.category ? 'text-stone-800' : 'text-slate-400'}`}
+            aria-invalid={Boolean(fieldErrors.category)}
+            className={`${inputClass} ${form.category ? 'text-stone-800' : 'text-slate-400'} ${
+              fieldErrors.category ? 'border-red-300 ring-2 ring-red-100' : ''
+            }`}
           >
             <option value="">请选择</option>
             {CATEGORIES.map((item) => (
@@ -303,11 +383,14 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
               </option>
             ))}
           </select>
+          {fieldErrors.category && (
+            <p className="mt-1 text-[11px] text-red-500">{fieldErrors.category}</p>
+          )}
         </div>
 
         <div className="col-span-3">
           <label className="mb-1.5 block text-xs font-medium text-slate-600">
-            核心标签 <span className="text-stone-400">（可手动勾选，最多 8 个）</span>
+            核心标签 <span className="text-stone-400">（可手动勾选，数量不限）</span>
           </label>
           <div className="flex flex-wrap gap-1.5">
             {TAG_POOL.map((tag) => {
@@ -392,7 +475,7 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
             placeholder="如：覆盖 300 人 / 提升 20%"
             className={inputClass}
           />
-          {counter(form.metrics)}
+          {counter(form.metrics, MAX_METRICS)}
         </div>
 
         <div className="col-span-3">
@@ -407,7 +490,7 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
             placeholder="写下当时最真实的心情，以后再回看会更有感触"
             className={`${inputClass} bg-primary-light/20`}
           />
-          {counter(form.feelings)}
+          {counter(form.feelings, MAX_FEELINGS)}
         </div>
 
         <div className="col-span-3">
@@ -420,7 +503,36 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
             items={allProofs}
             onAdd={handleAddProofs}
             onRemove={removeProof}
+            hint="可以把文件从微信、文件夹直接拖进来；支持图片、PDF、Word、Excel、PPT、压缩包等，个数不限，建议单份不超过 50MB。"
           />
+          {fieldErrors.proofs && (
+            <p className="mt-1 text-[11px] text-red-500">{fieldErrors.proofs}</p>
+          )}
+
+          {ocr.message && (
+            <div
+              className={`mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-[11px] ${
+                {
+                  stone: 'bg-stone-100 text-stone-500',
+                  emerald: 'bg-emerald-50 text-emerald-700',
+                  amber: 'bg-amber-50 text-amber-700',
+                  red: 'bg-red-50 text-red-600'
+                }[ocr.tone] || 'bg-stone-100 text-stone-500'
+              }`}
+            >
+              <span>{ocr.message}</span>
+              {!ocr.loading && ocr.tone === 'red' && lastImageRef.current && (
+                <button
+                  type="button"
+                  onClick={() => runOcr(lastImageRef.current)}
+                  className="rounded-full border border-red-200 bg-white px-2.5 py-0.5 text-[11px] text-red-500 hover:bg-red-50"
+                >
+                  重新识别
+                </button>
+              )}
+            </div>
+          )}
+
           {demo && (
             <p className="mt-1 text-[11px] text-amber-600">
               演示模式下只记录文件名，不会真正上传。
@@ -430,7 +542,18 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
       </div>
 
       {error && (
-        <div className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-600">{error}</div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2">
+          <span className="text-xs text-red-600">{error}</span>
+          {!saving && (
+            <button
+              type="button"
+              onClick={doSave}
+              className="shrink-0 rounded-full border border-red-200 bg-white px-2.5 py-0.5 text-[11px] text-red-500 transition-colors hover:bg-red-50"
+            >
+              重试
+            </button>
+          )}
+        </div>
       )}
 
       <div className="mt-6 flex justify-end gap-3 border-t border-primary/10 pt-4">
@@ -443,14 +566,19 @@ export default function ExperienceForm({ defaultCategory, experience, demo, onCa
         </button>
         <button
           type="submit"
-          disabled={saving}
-          className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={saving || isOverLimit}
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
         >
+          {saving && (
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+          )}
           {saving
-            ? '保存中…可点取消'
-            : isEdit
-              ? '保存本次补充'
-              : '种下这颗小番茄'}
+            ? '处理中…可点取消'
+            : isOverLimit
+              ? '请先精简超长内容'
+              : isEdit
+                ? '保存本次补充'
+                : '种下这颗星星'}
         </button>
       </div>
     </form>

@@ -1,8 +1,17 @@
 import { useEffect } from 'react'
 import { fileUrl } from '../api.js'
+import { showError } from './Toast.js'
 
 const IMAGE_RE = /\.(png|jpe?g|gif|webp|bmp)$/i
 const PDF_RE = /\.pdf($|\?)/i
+
+const escapeHtml = (value) =>
+  String(value || '').replace(/[&<>"]/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;'
+  })[char])
 
 export const isImageProof = (proof) => IMAGE_RE.test(proof?.url || proof?.name || '')
 export const isPdfProof = (proof) => PDF_RE.test(proof?.url || proof?.name || '')
@@ -28,6 +37,48 @@ export default function ProofPreview({ proof, onClose }) {
 
   const src = proofSrc(proof)
 
+  // 新窗口查看：用 Blob 地址打开自带「返回」按钮的页面，避免空白页与无法返回
+  const handleOpenWindow = () => {
+    if (!src) return
+    const name = escapeHtml(proof.name || '证明材料')
+    const media = isImageProof(proof)
+      ? `<img src="${escapeHtml(src)}" alt="${name}" />`
+      : `<iframe src="${escapeHtml(src)}" title="${name}"></iframe>`
+    const html = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>${name} · ResumeMate</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f7f3ec; color: #44403c; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #eee7dc; }
+  header span { font-size: 12px; color: #78716c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button { border: 0; border-radius: 999px; padding: 6px 14px; font-size: 12px; color: #fff; background: #c9432e; cursor: pointer; }
+  main { display: flex; align-items: center; justify-content: center; padding: 16px; min-height: calc(100vh - 50px); }
+  img { max-width: 100%; max-height: calc(100vh - 82px); border-radius: 8px; }
+  iframe { width: 100%; height: calc(100vh - 82px); border: 0; border-radius: 8px; background: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <span>${name}</span>
+  <button onclick="if (window.opener) { window.close() } else if (history.length > 1) { history.back() } else { location.replace('/') }">返回 ResumeMate</button>
+</header>
+<main>${media}</main>
+</body>
+</html>`
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+    const win = window.open(url, '_blank')
+    if (!win) {
+      URL.revokeObjectURL(url)
+      showError('浏览器拦截了新窗口，请允许弹窗后重试')
+      return
+    }
+    win.focus()
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  }
+
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-6">
       <button
@@ -43,14 +94,13 @@ export default function ProofPreview({ proof, onClose }) {
           </p>
           <div className="flex items-center gap-2">
             {src && (
-              <a
-                href={src}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                onClick={handleOpenWindow}
                 className="text-[11px] text-primary hover:underline"
               >
                 新窗口打开
-              </a>
+              </button>
             )}
             <button
               type="button"

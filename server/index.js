@@ -8,7 +8,11 @@ import experiencesRouter from './routes/experiences.js'
 import resumesRouter from './routes/resumes.js'
 import profileRouter from './routes/profile.js'
 import templatesRouter from './routes/templates.js'
+import remindersRouter from './routes/reminders.js'
 import adminRouter from './routes/admin.js'
+import ocrRouter from './routes/ocr.js'
+import insightRouter from './routes/insight.js'
+import topicsRouter from './routes/topics.js'
 import { ensureAdminAccount } from './seed.js'
 
 const app = express()
@@ -50,7 +54,11 @@ app.use('/api/experiences', experiencesRouter)
 app.use('/api/resumes', resumesRouter)
 app.use('/api/profile', profileRouter)
 app.use('/api/templates', templatesRouter)
+app.use('/api/reminders', remindersRouter)
 app.use('/api/admin', adminRouter)
+app.use('/api/ocr', ocrRouter)
+app.use('/api/insight', insightRouter)
+app.use('/api/topics', topicsRouter)
 
 app.get('/api/health', (req, res) => {
   const row = db

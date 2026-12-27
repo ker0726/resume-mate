@@ -19,9 +19,9 @@ export default function FeaturedPicker({
       <div className="relative flex max-h-[78vh] w-full max-w-md flex-col rounded-3xl bg-cream p-6 shadow-[0_20px_60px_rgba(80,50,40,0.18)] ring-1 ring-primary/10">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h3 className="text-base font-semibold text-stone-800">更换我的展示番茄</h3>
+            <h3 className="text-base font-semibold text-stone-800">更换我的展示星</h3>
             <p className="mt-1 text-xs text-stone-500">
-              选一件让你最自豪的经历，它会成为中间的番茄。
+              选一件让你最自豪的经历，它会成为中间的星。
             </p>
           </div>
           <button
@@ -88,7 +88,7 @@ export default function FeaturedPicker({
           </ul>
         )}
 
-        <p className="mt-4 text-center text-[11px] text-stone-400">选择后会立即更新中间的展示番茄</p>
+        <p className="mt-4 text-center text-[11px] text-stone-400">选择后会立即更新中间的展示星</p>
       </div>
     </div>
   )

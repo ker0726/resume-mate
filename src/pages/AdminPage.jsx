@@ -45,7 +45,7 @@ export default function AdminPage({ nickname }) {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold text-stone-800">管理后台</h1>
+          <h1 className="font-serif text-[22px] font-medium tracking-[0.02em] text-stone-800">管理后台</h1>
           <p className="mt-1 text-sm text-stone-500">
             管理用户账号与站内内容，管理员 {nickname || 'admin'} 拥有全部权限。
           </p>

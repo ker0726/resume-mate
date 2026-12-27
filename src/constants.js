@@ -30,6 +30,18 @@ export const TAG_POOL = [
   '成果量化'
 ]
 
+// 投递状态：与后端 DELIVERY_STATUSES 保持一致
+export const DELIVERY_STATUSES = ['未投递', '已投递', '已面试', '已Offer', '已拒绝']
+
+// 状态标签配色：已Offer 绿、已面试 蓝、已投递 琥珀、已拒绝 灰、未投递 描边
+export const DELIVERY_TONE = {
+  未投递: 'border border-stone-300 bg-white text-stone-500',
+  已投递: 'bg-amber-50 text-amber-700',
+  已面试: 'bg-sky-50 text-sky-700',
+  已Offer: 'bg-emerald-50 text-emerald-700',
+  已拒绝: 'bg-stone-100 text-stone-400'
+}
+
 export const categoryLabel = (value) =>
   CATEGORIES.find((item) => item.value === value)?.label || '其他'
 

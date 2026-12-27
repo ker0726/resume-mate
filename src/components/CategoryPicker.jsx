@@ -13,7 +13,7 @@ export default function CategoryPicker({ onPick, onClose }) {
       <div className="relative w-full max-w-2xl rounded-3xl bg-cream p-6 shadow-[0_20px_60px_rgba(80,50,40,0.18)] ring-1 ring-primary/10">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h3 className="text-base font-semibold text-stone-800">这颗新番茄属于哪一类？</h3>
+            <h3 className="text-base font-semibold text-stone-800">这颗新星星属于哪一类？</h3>
             <p className="mt-1 text-xs text-stone-500">选一个分类，开始记录你的新经历。</p>
           </div>
           <button
