@@ -43,7 +43,7 @@ const requestOnce = async (url, init, timeout, outerSignal) => {
         ok: false,
         code,
         status: response.status,
-        message: response.status < 500 && serverMessage ? serverMessage : messageOf(code)
+        message: serverMessage || messageOf(code)
       }
     }
 

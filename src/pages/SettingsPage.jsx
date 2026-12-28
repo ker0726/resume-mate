@@ -14,6 +14,7 @@ import {
 } from '../exportData.js'
 import { showError, showInfo, showSuccess } from '../components/Toast.js'
 import { clearAll, exportDatabaseFile, getDatabaseStats } from '../db.js'
+import { apiFetch } from '../api.js'
 
 const DB_TABLES = [
   { key: 'experiences', name: 'experiences', label: '经历' },
@@ -54,6 +55,35 @@ export default function SettingsPage({ onNavigate }) {
   const [clearing, setClearing] = useState(false)
   const [dbStats, setDbStats] = useState(null)
   const [exportingDb, setExportingDb] = useState(false)
+  const [ai, setAi] = useState(null)
+  const [aiState, setAiState] = useState(null)
+  const [aiKey, setAiKey] = useState('')
+  const [aiSaving, setAiSaving] = useState(false)
+
+  useEffect(() => {
+    apiFetch('/api/ai')
+      .then((info) => {
+        setAi(info)
+        setAiState('ready')
+      })
+      .catch(() => setAiState('failed'))
+  }, [])
+
+  const saveAiKey = async () => {
+    const key = aiKey.trim()
+    if (!key || aiSaving) return
+    setAiSaving(true)
+    try {
+      const info = await apiFetch('/api/ai', { method: 'POST', body: { apiKey: key } })
+      setAi((prev) => ({ ...prev, ...info }))
+      setAiKey('')
+      showSuccess('AI Key 已保存，可以直接用 AI 功能了')
+    } catch (err) {
+      showError(err.message || '保存失败，请稍后重试')
+    } finally {
+      setAiSaving(false)
+    }
+  }
 
   useEffect(() => {
     getDatabaseStats()
@@ -218,6 +248,38 @@ export default function SettingsPage({ onNavigate }) {
             )
           })}
         </ul>
+      </div>
+
+      <div className="mt-5 rounded-3xl border border-white/80 bg-white/85 p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-stone-700">AI 服务</h2>
+          <span className="text-[11px] text-stone-400">
+            {aiState === null ? '读取中…' : ai?.configured ? `已配置 ${ai.keyHint || ''}` : '未配置'}
+          </span>
+        </div>
+        <p className="mt-1 text-xs text-stone-500">
+          诊断、AI 改简历、用 AI 填充并导出都依赖一个兼容 OpenAI 的接口 Key。Key 只保存在这台设备上，不会上传。
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input
+            type="password"
+            value={aiKey}
+            onChange={(event) => setAiKey(event.target.value)}
+            placeholder={ai?.configured ? '已配置，如需更换请粘贴新 Key' : '粘贴 API Key，如 sk-...'}
+            className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700 outline-none focus:border-primary/50"
+          />
+          <button
+            type="button"
+            onClick={saveAiKey}
+            disabled={aiSaving || !aiKey.trim()}
+            className="rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-primary-dark disabled:cursor-not-allowed disabled:bg-stone-300"
+          >
+            {aiSaving ? '保存中…' : '保存 Key'}
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] text-stone-400">
+          模型 {ai?.model || 'qwen3.8-max'} · 保存后立刻生效，无需重启
+        </p>
       </div>
 
       <div className="mt-5 rounded-3xl border border-white/80 bg-white/85 p-5 shadow-sm">

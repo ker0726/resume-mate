@@ -614,7 +614,12 @@ router.post('/:id/export', requireAuth, async (req, res) => {
       revisionNotes
     })
     if (composed.fallback) {
-      return res.status(502).json({ error: 'AI 生成简历失败，请稍后重试' })
+      const reason = String(composed.error || '')
+      // 没配 Key 时不要给一句笼统的「服务不可用」，直接告诉用户去哪儿填
+      if (/未配置/.test(reason)) {
+        return res.status(503).json({ error: '还没有配置 AI Key：请到「设置 → AI 服务」填写后再导出' })
+      }
+      return res.status(502).json({ error: `AI 生成简历失败：${reason || '请稍后重试'}` })
     }
     // 模板里预留了证件照位，有照片就带上
     const photo = db
@@ -626,7 +631,10 @@ router.post('/:id/export', requireAuth, async (req, res) => {
     })
   } catch (e) {
     console.error('[resumes] export failed:', e.message)
-    return res.status(502).json({ error: 'AI 生成简历失败，请稍后重试' })
+    if (/未配置/.test(String(e.message || ''))) {
+      return res.status(503).json({ error: '还没有配置 AI Key：请到「设置 → AI 服务」填写后再导出' })
+    }
+    return res.status(502).json({ error: `AI 生成简历失败：${e.message || '请稍后重试'}` })
   }
 })
 
@@ -770,7 +778,12 @@ router.post('/:id/export-file', requireAuth, async (req, res) => {
       previousContent
     })
     if (composed.fallback) {
-      return res.status(502).json({ error: 'AI 生成简历失败，请稍后重试' })
+      const reason = String(composed.error || '')
+      // 没配 Key 时不要给一句笼统的「服务不可用」，直接告诉用户去哪儿填
+      if (/未配置/.test(reason)) {
+        return res.status(503).json({ error: '还没有配置 AI Key：请到「设置 → AI 服务」填写后再导出' })
+      }
+      return res.status(502).json({ error: `AI 生成简历失败：${reason || '请稍后重试'}` })
     }
     const mergedResume = mergeResumeContent(previousContent, composed.resume)
     // 绩点、绩点排名从经历库自动提取；证件照与证明材料从个人资料/经历库取图

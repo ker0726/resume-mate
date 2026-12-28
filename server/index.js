@@ -13,6 +13,7 @@ import adminRouter from './routes/admin.js'
 import ocrRouter from './routes/ocr.js'
 import insightRouter from './routes/insight.js'
 import topicsRouter from './routes/topics.js'
+import aiSettingsRouter from './routes/aiSettings.js'
 import { ensureAdminAccount } from './seed.js'
 import { UPLOADS_DIR, migrateLegacyUploads } from './paths.js'
 
@@ -61,6 +62,7 @@ app.use('/api/admin', adminRouter)
 app.use('/api/ocr', ocrRouter)
 app.use('/api/insight', insightRouter)
 app.use('/api/topics', topicsRouter)
+app.use('/api/ai', aiSettingsRouter)
 
 app.get('/api/health', (req, res) => {
   const row = db
